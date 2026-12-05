@@ -23,6 +23,12 @@ final class Bridge {
     }
 
     @JavascriptInterface
+    public void copy(String text) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("text", text));
+    }
+
+    @JavascriptInterface
     public void exit() { activity.finish(); }
 
     @JavascriptInterface
