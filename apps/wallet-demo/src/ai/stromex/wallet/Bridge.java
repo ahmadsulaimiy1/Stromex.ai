@@ -1,0 +1,32 @@
+package ai.stromex.wallet;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+
+/** JS bridge: haptic tick for the (simulated) unlock and status-bar colour switching. */
+final class Bridge {
+    private final Activity activity;
+    Bridge(Activity a) { activity = a; }
+
+    @JavascriptInterface
+    public void vibrate(int ms) {
+        Vibrator v = (Vibrator) activity.getSystemService(Context.VIBRATOR_SERVICE);
+        if (v == null) return;
+        if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE));
+        else v.vibrate(ms);
+    }
+
+    @JavascriptInterface
+    public void exit() { activity.finish(); }
+
+    @JavascriptInterface
+    public void setStatusBar(String color, boolean light) {
+        activity.runOnUiThread(new StatusBarTask(activity, color, light));
+    }
+}

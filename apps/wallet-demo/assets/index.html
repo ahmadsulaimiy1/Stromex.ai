@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Stromex Wallet Demo</title>
+<style>
+:root{
+  --bg:#F4F5F8; --ink:#0B0D12; --navy:#2B3A67; --muted:#7A86A8; --line:#DFE2EA;
+  --blue:#1A56F0; --red:#E3141B; --card:#ECEEF3; --white:#fff;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);font-family:"Inter","Roboto","Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select{font:inherit}
+#app{position:relative;max-width:440px;height:100%;margin:0 auto;background:var(--bg);overflow:hidden}
+@media(min-width:600px){body{background:#d9dce5}#app{box-shadow:0 0 40px rgba(0,0,0,.12)}}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;background:var(--bg)}
+.screen.on{display:flex}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ---------- Lock screen ---------- */
+#lock{background:radial-gradient(120% 80% at 50% 40%,#161a3a 0%,#0B0D1A 60%);color:#fff;align-items:center;justify-content:center;z-index:50;display:flex;transition:opacity .35s ease,transform .35s ease}
+#lock.out{opacity:0;transform:scale(1.04);pointer-events:none}
+.lk-title{font-size:15px;letter-spacing:.3px;color:#C9CCE8;margin-bottom:34px;font-weight:500}
+.fp-wrap{position:relative;width:150px;height:150px;display:grid;place-items:center}
+.fp-ring{position:absolute;inset:0}
+.fp-ring circle{fill:none;stroke-width:3}
+.fp-ring .track{stroke:rgba(255,255,255,.08)}
+.fp-ring .prog{stroke:url(#ringGrad);stroke-linecap:round;stroke-dasharray:440;stroke-dashoffset:440;transform:rotate(-90deg);transform-origin:50% 50%}
+.fp-glow{position:absolute;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,rgba(110,90,255,.35),rgba(40,100,255,0) 70%);filter:blur(6px);opacity:.6}
+.fp{width:78px;height:78px;position:relative;overflow:hidden}
+.fp svg{width:78px;height:78px;display:block}
+.fp .base{stroke:rgba(150,160,220,.3)}
+.fp .lit{position:absolute;inset:0;clip-path:inset(100% 0 0 0)}
+.fp .lit svg{stroke:url(#fpGrad);filter:drop-shadow(0 0 3px rgba(120,110,255,.9))}
+.scanline{position:absolute;left:-10px;right:-10px;height:3px;top:0;background:linear-gradient(90deg,transparent,#7DB2FF,#B38CFF,transparent);box-shadow:0 0 12px 3px rgba(120,140,255,.7);opacity:0}
+.ok{position:absolute;inset:0;display:grid;place-items:center;opacity:0;transform:scale(.6)}
+.ok div{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#2F6BF6,#7B2FF2);display:grid;place-items:center;box-shadow:0 0 30px rgba(110,90,255,.7)}
+.lk-sub{margin-top:30px;font-size:13px;color:#8C91B8;height:18px}
+.lk-note{position:absolute;bottom:28px;font-size:11px;color:#5d6290}
+.run .fp .lit{animation:reveal 1.05s ease-in-out forwards}
+.run .scanline{animation:scan 1.05s ease-in-out forwards}
+.run .fp-ring .prog{animation:ring 1.1s ease-in-out forwards}
+.done .fp{animation:fade .25s forwards}
+.done .ok{animation:pop .3s cubic-bezier(.2,1.4,.4,1) forwards}
+.done .fp-glow{opacity:1;transition:opacity .3s}
+@keyframes reveal{to{clip-path:inset(0 0 0 0)}}
+@keyframes scan{0%{top:100%;opacity:1}95%{opacity:1}100%{top:0;opacity:0}}
+@keyframes ring{to{stroke-dashoffset:0}}
+@keyframes fade{to{opacity:0;transform:scale(.8)}}
+@keyframes pop{to{opacity:1;transform:scale(1)}}
+
+/* ---------- Status bar ---------- */
+.sbar{height:30px;flex:0 0 30px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;font-size:14px;font-weight:500;color:#2a2a2a}
+.sbar .r{display:flex;gap:6px;align-items:center;font-size:13px}
+.sbar svg{width:15px;height:15px}
+.native .sbar{display:none}
+
+/* ---------- Home ---------- */
+.hdr{display:flex;align-items:center;padding:12px 16px 0}
+.avatar{width:38px;height:38px;border-radius:50%;background:#E3E4EA;display:grid;place-items:center;font-size:15px;font-weight:600;color:#1d1d1f;border:1px solid #d9dbe2}
+.chatbtn{margin-left:auto;width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid #E1E3EA;display:grid;place-items:center}
+.chatbtn svg{width:19px;height:19px}
+.earn{margin-left:6px;height:38px;padding:0 16px 0 12px;border-radius:19px;background:linear-gradient(90deg,#2A6CF6 0%,#5B3BF3 70%,#7C2FF0 100%);color:#fff;font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px;box-shadow:0 3px 10px rgba(70,60,240,.25)}
+.earn svg{width:13px;height:17px}
+.notice{margin:12px 12px 0;border:1.5px solid #E5252A;background:#F8DCDF;border-radius:7px;display:flex;align-items:center;gap:14px;padding:11px 16px 11px 14px}
+.notice svg{flex:0 0 33px;width:33px;height:29px}
+.notice p{color:var(--red);font-size:15.2px;font-weight:600;line-height:1.3}
+.pill{margin:14px auto 0;height:32px;padding:0 12px 0 8px;border-radius:16px;border:1px solid #E3E5EC;background:rgba(255,255,255,.55);display:flex;align-items:center;gap:6px;font-size:12.4px;letter-spacing:.5px;color:#6F7FA6;font-weight:500}
+.flags{display:flex}
+.flags span{width:17px;height:17px;border-radius:50%;margin-right:-6px;border:1.5px solid #fff;overflow:hidden;display:block}
+.flags span:last-child{margin-right:3px}
+.bal{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px}
+.bal h1{font-size:31px;font-weight:800;letter-spacing:-.3px}
+.eye{width:24px;height:24px;color:#2F6BF6}
+.demo-tag{display:block;text-align:center;font-size:10px;color:#8D97B5;letter-spacing:.6px;margin-top:2px}
+.actions{display:flex;justify-content:center;gap:24px;margin-top:22px}
+.act{display:flex;flex-direction:column;align-items:center;gap:9px;width:82px}
+.act i{width:50px;height:50px;border-radius:50%;background:#fff;border:1px solid #DCDFE7;display:grid;place-items:center;box-shadow:0 1px 2px rgba(20,30,60,.05)}
+.act i svg{width:20px;height:20px;color:#2B3A67}
+.act b{font-weight:500;font-size:13px;color:#3D4C7A}
+.act:active i{background:#eef1f8}
+.cards{display:flex;gap:12px;overflow-x:auto;padding:0 0 0 21px;margin-top:50px;scroll-snap-type:x mandatory;scroll-padding-left:21px}
+.cards::-webkit-scrollbar{display:none}
+.ccard{flex:0 0 190px;height:160px;border-radius:9px;border:1px solid #DCDFE7;background:linear-gradient(160deg,#F1F2F6,#E9EBF0);padding:14px 16px 12px;display:flex;flex-direction:column;text-align:left;scroll-snap-align:start}
+.ccard:last-child{margin-right:16px}
+.ccard .ctop{display:flex;gap:9px;align-items:flex-start}
+.flag{width:27px;height:27px;border-radius:50%;overflow:hidden;flex:0 0 27px;margin-top:2px}
+.ccard .nm{font-size:14px;font-weight:500;color:#141824;line-height:1.2}
+.ccard .cd{font-size:11px;color:#7F8BAA;font-weight:500;margin-top:1px}
+.ccard .amt{margin-top:auto;font-size:22px;font-weight:800;letter-spacing:-.2px}
+.ccard .acc{display:flex;align-items:center;gap:6px;font-size:12px;color:#7584AA;margin-top:6px}
+.ccard .acc svg{width:13px;height:13px}
+.promo{margin:10px 21px 0;height:108px;border-radius:9px;background:linear-gradient(100deg,#0E2470 0%,#12307f 55%,#0d2a7a 100%);position:relative;overflow:hidden;color:#fff;padding:12px 14px}
+.promo p{font-size:14.3px;line-height:1.33;white-space:nowrap;font-weight:400}
+.promo .sn{position:absolute;left:12px;bottom:10px;height:28px;padding:0 13px;border-radius:14px;background:#1D5BF5;color:#fff;font-size:11.5px;font-weight:500;display:flex;align-items:center;gap:6px}
+.promo .ph{position:absolute;right:13px;top:12px;width:103px;height:110px;border-radius:16px 16px 0 0;border:3px solid #0b0b0f;border-bottom:0;background:#F2F3F7;overflow:hidden}
+.promo .ph:before{content:"";position:absolute;left:50%;top:4px;transform:translateX(-50%);width:30px;height:8px;border-radius:6px;background:#0b0b0f}
+.promo .toast{position:absolute;right:30px;top:27px;width:85px;height:20px;border-radius:5px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.18);font-size:4.4px;color:#111;font-weight:700;padding:4px 5px;line-height:1.2}
+.promo .toast:before{content:"";position:absolute;left:-8px;top:4px;width:11px;height:11px;border-radius:50%;background:#111}
+.promo .ph .v{position:absolute;top:36px;width:100%;text-align:center;font-size:8px;font-weight:800;color:#111}
+.promo .ph .ic{position:absolute;top:52px;left:0;right:0;display:flex;justify-content:center;gap:12px}
+.promo .ph .ic span{width:11px;height:11px;border-radius:50%;border:1px solid #c9cde0}
+.promo .ph .ic span:nth-child(2){border-color:#1D5BF5}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:26px 17px 12px}
+.sec h3{font-size:12.6px;letter-spacing:1.4px;color:#7584AA;font-weight:500}
+.sec button{color:var(--blue);font-size:15.5px;font-weight:500}
+.tx{display:flex;align-items:center;gap:13px;background:#fff;border:1px solid #E6E8EE;border-radius:9px;padding:12px 14px;margin:0 17px 8px;width:calc(100% - 34px);text-align:left}
+.tx .ico{width:38px;height:38px;border-radius:50%;background:#EEF0F4;display:grid;place-items:center;flex:0 0 38px;font-size:12px;font-weight:700;color:#536089}
+.tx .mid{flex:1;min-width:0}
+.tx .mid b{display:block;font-size:15px;font-weight:500;color:#141824}
+.tx .mid small{display:block;font-size:11px;color:#8590AE;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .am{font-size:14px;font-weight:500;color:#202638}
+.tx .am.neg{color:#8B93AD;text-decoration:line-through}
+.tx .am.pos{color:#13955A}
+
+/* ---------- Bottom nav ---------- */
+.nav{flex:0 0 64px;display:flex;background:#fff;border-top:1px solid #E6E8EE;z-index:5}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#9AA3BD;font-size:13.5px;font-weight:500}
+.nav button svg{width:23px;height:23px}
+.nav button.on{color:var(--blue)}
+
+/* ---------- Generic sub-screens ---------- */
+.top{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.tbar{display:flex;align-items:center;gap:8px;padding:12px 12px 8px}
+.tbar h2{font-size:18px;font-weight:700}
+.back{width:38px;height:38px;border-radius:50%;background:#fff;border:1px solid #E1E3EA;display:grid;place-items:center}
+.back svg{width:18px;height:18px}
+.pad{padding:8px 16px 24px}
+.panel{background:#fff;border:1px solid #E6E8EE;border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #F0F1F5;font-size:14px}
+.row:last-child{border-bottom:0}
+.row span{color:#7A86A8}
+.row b{font-weight:600;text-align:right}
+.lbl{display:block;font-size:12px;color:#7A86A8;font-weight:500;margin:12px 0 6px}
+.field{width:100%;height:46px;border:1px solid #DCDFE7;border-radius:10px;padding:0 12px;background:#fff;font-size:15px;outline:none}
+.field:focus{border-color:var(--blue)}
+.field.bad{border-color:#E5252A}
+.err{color:#E3141B;font-size:12px;margin-top:4px;min-height:14px}
+.btn{width:100%;height:48px;border-radius:24px;background:var(--blue);color:#fff;font-weight:600;font-size:15px;margin-top:16px}
+.btn.ghost{background:#fff;color:var(--blue);border:1px solid #CFD8F8}
+.btn:disabled{opacity:.5}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:8px 14px;border-radius:18px;border:1px solid #DCDFE7;background:#fff;font-size:13px;font-weight:500}
+.chip.on{background:#E9EFFE;border-color:var(--blue);color:var(--blue)}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 4px;border-bottom:1px solid #F0F1F5}
+.opt:last-child{border-bottom:0}
+.opt i{width:36px;height:36px;border-radius:10px;background:#EEF2FD;display:grid;place-items:center;color:var(--blue);font-style:normal;font-weight:700;font-size:14px}
+.opt div{flex:1}.opt b{display:block;font-size:14px;font-weight:600}.opt small{color:#8590AE;font-size:12px}
+.opt .chev{color:#B0B7CC}
+.banner-demo{background:#FFF7E3;border:1px solid #F2D38A;color:#8A6510;border-radius:10px;padding:10px 12px;font-size:12px;margin-bottom:12px}
+.vcard{height:190px;border-radius:16px;background:linear-gradient(135deg,#1A56F0,#6A35F2);color:#fff;padding:18px;position:relative;box-shadow:0 10px 24px rgba(60,70,240,.25);margin-bottom:14px}
+.vcard .n{font-size:18px;letter-spacing:2px;margin-top:62px;font-weight:600}
+.vcard .h{display:flex;justify-content:space-between;font-size:12px;opacity:.9;margin-top:12px}
+.vcard .chip2{width:36px;height:26px;border-radius:5px;background:linear-gradient(135deg,#f3d57d,#c9a442);position:absolute;top:56px;left:18px}
+.vcard.frozen{filter:grayscale(.8)}
+.filters{display:flex;gap:8px;padding:0 16px 8px;overflow-x:auto}
+.empty{text-align:center;color:#8A93AE;padding:40px 0;font-size:14px}
+.center{text-align:center}
+.bigok{width:72px;height:72px;border-radius:50%;background:#E6F6EE;color:#13955A;display:grid;place-items:center;margin:20px auto 12px}
+.bigok svg{width:36px;height:36px}
+.toggle{width:44px;height:26px;border-radius:13px;background:#D3D7E2;position:relative;transition:.2s}
+.toggle:after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s}
+.toggle.on{background:var(--blue)}.toggle.on:after{left:21px}
+.sheet-bg{position:absolute;inset:0;background:rgba(10,14,30,.4);z-index:30;display:none;align-items:flex-end}
+.sheet-bg.on{display:flex}
+.sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px 22px;max-height:80%;overflow:auto}
+.toastmsg{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:#1b2033;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toastmsg.on{opacity:1}
+.hidden-val{letter-spacing:2px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- SVG defs -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="fpGrad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4C8DFF"/><stop offset="1" stop-color="#B07CFF"/></linearGradient>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3D7BFF"/><stop offset="1" stop-color="#A066FF"/></linearGradient>
+    <symbol id="fpPaths" viewBox="0 0 24 24" overflow="visible">
+      <g fill="none" stroke-width="1.15" stroke-linecap="round">
+        <path d="M17.8 4.6A9.9 9.9 0 0 0 12 2.8a9.9 9.9 0 0 0-5.8 1.8"/>
+        <path d="M3.6 9.4A9.3 9.3 0 0 1 12 5.2a9.3 9.3 0 0 1 8.4 4.2"/>
+        <path d="M6.4 19.6c-1-1.6-1.6-3.4-1.6-5.4A7.2 7.2 0 0 1 12 7.4a7.2 7.2 0 0 1 7.2 6.8"/>
+        <path d="M9.3 21.2a11 11 0 0 1-2.2-6.8A4.9 4.9 0 0 1 12 9.7a4.9 4.9 0 0 1 4.9 4.7c0 1-.8 1.8-1.8 1.8s-1.8-.8-1.8-1.8A1.3 1.3 0 0 0 12 13c-.8 0-1.4.6-1.4 1.4a8.6 8.6 0 0 0 2.6 6.2"/>
+        <path d="M12 14.4c0 2.6 1.6 4.8 4 5.6"/>
+        <path d="M16.2 21.6c-2.7-1-4.6-3.3-4.9-6.2"/>
+        <path d="M19.1 17.8a3.6 3.6 0 0 1-3 .4"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============ LOCK ============ -->
+<section id="lock" class="screen on">
+  <div class="lk-title">Stromex Wallet · Demo</div>
+  <div class="fp-wrap" id="fpWrap">
+    <div class="fp-glow"></div>
+    <svg class="fp-ring" viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="70"/><circle class="prog" cx="75" cy="75" r="70"/></svg>
+    <div class="fp">
+      <svg class="base" viewBox="0 0 24 24"><use href="#fpPaths"/></svg>
+      <div class="lit"><svg viewBox="0 0 24 24"><use href="#fpPaths"/></svg></div>
+      <div class="scanline"></div>
+    </div>
+    <div class="ok"><div><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div></div>
+  </div>
+  <div class="lk-sub" id="lkSub">Touch to unlock</div>
+  <div class="lk-note">Simulated unlock animation · no biometric data is read</div>
+</section>
+
+<!-- ============ HOME ============ -->
+<section id="home" class="screen">
+  <div class="sbar"><span id="clock">18:31</span><span class="r">
+    <svg viewBox="0 0 16 16" fill="#333"><rect x="1" y="11" width="2.4" height="4"/><rect x="5" y="8" width="2.4" height="7"/><rect x="9" y="5" width="2.4" height="10"/><rect x="13" y="2" width="2.4" height="13"/></svg>
+    <span>9%</span>
+    <svg viewBox="0 0 10 16"><rect x="1" y="2" width="8" height="13" rx="1.5" fill="none" stroke="#333"/><rect x="2.5" y="12.5" width="5" height="1.5" fill="#E5252A"/></svg>
+  </span></div>
+  <div class="scroll" id="homeScroll">
+    <div class="hdr">
+      <button class="avatar" data-go="profile" aria-label="Profile">IA</button>
+      <button class="chatbtn" data-go="notifications" aria-label="Messages">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#2B3A67" stroke-width="1.7" stroke-linejoin="round"><path d="M8 5h11a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-1v3l-3.5-3H8a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M6 9H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1v2.5L9 19h4"/><circle cx="10.5" cy="10.5" r=".6" fill="#2B3A67"/><circle cx="13.5" cy="10.5" r=".6" fill="#2B3A67"/><circle cx="16.5" cy="10.5" r=".6" fill="#2B3A67"/></svg>
+      </button>
+      <button class="earn" data-go="earn"><svg viewBox="0 0 12 18"><path d="M7.5 0L0 10.5h5L3.8 18 12 6.8H6.9z" fill="#fff" opacity=".9"/></svg>Earn $5</button>
+    </div>
+
+    <div class="notice" role="status">
+      <svg viewBox="0 0 34 30"><path d="M17 1.5L33 28.5H1z" fill="#E5141B" stroke="#E5141B" stroke-width="2" stroke-linejoin="round"/><rect x="15.4" y="10" width="3.2" height="10" rx="1.4" fill="#fff"/><circle cx="17" cy="24" r="1.9" fill="#fff"/></svg>
+      <p>Demo mode: sample data only. No real funds or accounts.</p>
+    </div>
+
+    <button class="pill" id="balPill" style="display:flex">
+      <span class="flags">
+        <span><svg viewBox="0 0 20 20" width="17" height="17"><use href="#flagUS"/></svg></span>
+        <span><svg viewBox="0 0 20 20" width="17" height="17"><rect width="20" height="20" fill="#003399"/><g fill="#FC0"><circle cx="10" cy="4" r=".9"/><circle cx="14" cy="6" r=".9"/><circle cx="16" cy="10" r=".9"/><circle cx="14" cy="14" r=".9"/><circle cx="10" cy="16" r=".9"/><circle cx="6" cy="14" r=".9"/><circle cx="4" cy="10" r=".9"/><circle cx="6" cy="6" r=".9"/></g></svg></span>
+        <span><svg viewBox="0 0 20 20" width="17" height="17"><rect width="20" height="20" fill="#fff"/><rect width="20" height="10" fill="#012169"/><rect y="10" width="20" height="10" fill="#C8102E"/><rect y="8" width="20" height="4" fill="#fff"/><rect x="8" width="4" height="20" fill="#fff"/><rect y="9" width="20" height="2" fill="#C8102E"/><rect x="9" width="2" height="20" fill="#C8102E"/></svg></span>
+      </span>
+      <span id="pillLabel">TOTAL BALANCE</span>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#6F7FA6" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5l3 3 3-3"/></svg>
+    </button>
+    <div class="bal"><h1 id="totalBal">$12,480</h1>
+      <button class="eye" id="eyeBtn" aria-label="Toggle balance visibility">
+        <svg id="eyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10.5"/><path d="M5.8 12s2.3-3.6 6.2-3.6 6.2 3.6 6.2 3.6-2.3 3.6-6.2 3.6S5.8 12 5.8 12z"/><circle cx="12" cy="12" r="1.7"/><path id="eyeSlash" d="M7 17L17 7" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <span class="demo-tag">DEMO BALANCE</span>
+
+    <div class="actions">
+      <button class="act" data-go="add"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></i><b>Add money</b></button>
+      <button class="act" data-go="send"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18L18 6M8 6h10v10"/></svg></i><b>Send</b></button>
+      <button class="act" data-go="convert"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 9A8 8 0 0 0 5 7.5M4.5 15A8 8 0 0 0 19 16.5"/><path d="M5 3.5v4h4M19 20.5v-4h-4"/></svg></i><b>Convert</b></button>
+    </div>
+
+    <div class="cards">
+      <button class="ccard" data-acct="USD">
+        <div class="ctop"><span class="flag"><svg viewBox="0 0 20 20" width="27" height="27"><use href="#flagUS"/></svg></span><div><div class="nm">US Dollars</div><div class="cd">USD</div></div></div>
+        <div class="amt money" data-cur="USD">$12,480</div>
+        <div class="acc"><svg viewBox="0 0 16 16" fill="none" stroke="#7584AA" stroke-width="1.2"><path d="M2 6l6-3.5L14 6zM3 7v5M6 7v5M10 7v5M13 7v5M1.5 13.5h13"/></svg>••••0000</div>
+      </button>
+      <button class="ccard" data-acct="NGN">
+        <div class="ctop"><span class="flag"><svg viewBox="0 0 20 20" width="27" height="27"><rect width="20" height="20" fill="#fff"/><rect width="6.7" height="20" fill="#008751"/><rect x="13.3" width="6.7" height="20" fill="#008751"/></svg></span><div><div class="nm">Nigerian Naira</div><div class="cd">NGN</div></div></div>
+        <div class="amt money" data-cur="NGN">₦1,872,075</div>
+        <div class="acc"><svg viewBox="0 0 16 16" fill="none" stroke="#7584AA" stroke-width="1.2"><path d="M2 6l6-3.5L14 6zM3 7v5M6 7v5M10 7v5M13 7v5M1.5 13.5h13"/></svg>NGN Account</div>
+      </button>
+    </div>
+
+    <div class="promo">
+      <p>Need to send money?<br>Send 170+ countries in<br>a few taps.</p>
+      <button class="sn" data-go="send">Send now <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h12M9.5 3.5L14 8l-4.5 4.5"/></svg></button>
+      <div class="ph"><div class="v">$3,975.56</div><div class="ic"><span></span><span></span><span></span></div></div>
+      <div class="toast">You sent 70 USD via ACH<br><span style="font-weight:400;color:#888">Add money</span></div>
+    </div>
+
+    <div class="sec"><h3>RECENT TRANSACTIONS</h3><button data-go="history">See all</button></div>
+    <div id="recentList"></div>
+    <div style="height:14px"></div>
+  </div>
+</section>
+
+<!-- Flag symbol -->
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="flagUS" viewBox="0 0 20 20"><rect width="20" height="20" fill="#fff"/><g fill="#D22630"><rect y="0" width="20" height="1.6"/><rect y="3.1" width="20" height="1.6"/><rect y="6.2" width="20" height="1.6"/><rect y="9.3" width="20" height="1.6"/><rect y="12.4" width="20" height="1.6"/><rect y="15.5" width="20" height="1.6"/><rect y="18.6" width="20" height="1.6"/></g><rect width="9" height="9.3" fill="#1C3F94"/><g fill="#fff"><circle cx="2" cy="2" r=".5"/><circle cx="4.5" cy="2" r=".5"/><circle cx="7" cy="2" r=".5"/><circle cx="3.2" cy="4.5" r=".5"/><circle cx="5.8" cy="4.5" r=".5"/><circle cx="2" cy="7" r=".5"/><circle cx="4.5" cy="7" r=".5"/><circle cx="7" cy="7" r=".5"/></g></symbol></defs></svg>
+
+<!-- ============ GENERIC SCREEN (rendered by JS) ============ -->
+<section id="sub" class="screen">
+  <div class="sbar"><span class="clk">18:31</span><span class="r"><span>9%</span></span></div>
+  <div class="tbar"><button class="back" id="backBtn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="#1b2033" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="subTitle"></h2></div>
+  <div class="scroll"><div class="pad" id="subBody"></div></div>
+</section>
+
+<!-- ============ NAV ============ -->
+<nav class="nav" id="nav" style="position:absolute;left:0;right:0;bottom:0;display:none">
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 20z" fill="currentColor"/><rect x="11" y="15" width="2" height="3" rx="1" fill="#fff"/></svg>Home</button>
+  <button data-tab="cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h3"/></svg>Cards</button>
+  <button data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 15l3.5-4 3 3L17 9"/></svg>History</button>
+  <button data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9.5"/><circle cx="8" cy="12" r=".9" fill="currentColor"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><circle cx="16" cy="12" r=".9" fill="currentColor"/></svg>More</button>
+</nav>
+
+<div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
+<div class="toastmsg" id="toast"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const native = typeof window.Native !== "undefined";
+if(native) document.body.classList.add("native");
+
+/* ---------- Demo data (all simulated) ---------- */
+const RATES = {USD:1, NGN:1500, EUR:0.92, GBP:0.79}; // demo rates per 1 USD
+const SYM = {USD:"$", NGN:"₦", EUR:"€", GBP:"£"};
+const NAMES = {USD:"US Dollars", NGN:"Nigerian Naira", EUR:"Euro", GBP:"British Pound"};
+const state = {
+  hidden:false,
+  balances:{USD:12480, NGN:1872075},
+  profile:{first:"Ibrahim", last:"Ahmad", email:"demo.user@example.com", phone:"+234 800 000 0000", country:"Nigeria"},
+  cardFrozen:false,
+  settings:{notif:true, biometric:true, dark:false},
+  txs:[
+    {id:1,name:"Google One",cat:"Card payment",cur:"USD",amt:-2.73,date:"2026-12-04 09:12",status:"Reversed",ico:"G"},
+    {id:2,name:"Received from Demo Client",cat:"Transfer in",cur:"USD",amt:850,date:"2026-12-03 14:40",status:"Completed",ico:"DC"},
+    {id:3,name:"Netflix",cat:"Card payment",cur:"USD",amt:-15.49,date:"2026-12-02 20:05",status:"Completed",ico:"N"},
+    {id:4,name:"Converted USD → NGN",cat:"Conversion",cur:"NGN",amt:150000,date:"2026-12-01 11:22",status:"Completed",ico:"⇄"},
+    {id:5,name:"Spotify",cat:"Card payment",cur:"USD",amt:-10.99,date:"2026-11-29 08:00",status:"Completed",ico:"S"},
+    {id:6,name:"Sent to A. Bello",cat:"Transfer out",cur:"NGN",amt:-45000,date:"2026-11-27 16:31",status:"Completed",ico:"AB"},
+    {id:7,name:"Funding (bank transfer)",cat:"Deposit",cur:"USD",amt:500,date:"2026-11-25 10:10",status:"Completed",ico:"+"},
+    {id:8,name:"Apple Services",cat:"Card payment",cur:"USD",amt:-4.99,date:"2026-11-22 07:45",status:"Completed",ico:"A"}
+  ],
+  notifs:[
+    {t:"Welcome to the demo",d:"Everything in this app uses sample data.",time:"Now"},
+    {t:"Card payment",d:"Netflix · $15.49 (simulated)",time:"2d"},
+    {t:"Conversion complete",d:"$100 → ₦150,000 at demo rate",time:"4d"},
+    {t:"Refer & earn",d:"Invite friends to try the demo.",time:"1w"}
+  ]
+};
+const fmt=(cur,v,dec)=>{const n=Math.abs(v);const s=n.toLocaleString("en-US",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});return (v<0?"-":"")+SYM[cur]+s;};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1800);};
+const vib=ms=>{try{native?window.Native.vibrate(ms):navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+
+/* ---------- Clock ---------- */
+function tick(){const d=new Date();const s=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");$("#clock").textContent=s;$$(".clk").forEach(e=>e.textContent=s);}
+tick();setInterval(tick,15000);
+
+/* ---------- Lock screen ---------- */
+function unlock(){
+  const lk=$("#lock"); if(lk.dataset.busy) return; lk.dataset.busy=1;
+  $("#lkSub").textContent="Scanning…";
+  lk.classList.add("run");
+  setTimeout(()=>{lk.classList.add("done");$("#lkSub").textContent="Unlocked";vib(40);},1100);
+  setTimeout(()=>{showHome();lk.classList.add("out");},1550);
+  setTimeout(()=>{lk.style.display="none"},1950);
+}
+$("#lock").addEventListener("click",unlock);
+setTimeout(unlock,350); // auto-start: total ≈ 1.6s
+
+/* ---------- Navigation ---------- */
+const stack=[];
+function setStatus(dark){ if(native){try{window.Native.setStatusBar(dark?"#0B0D1A":"#F4F5F8",!dark)}catch(e){}} }
+function showHome(){
+  $$(".screen").forEach(s=>s.classList.remove("on"));
+  $("#home").classList.add("on"); $("#nav").style.display="flex";
+  $("#home").style.bottom="64px";
+  setTab("home"); stack.length=0; setStatus(false); renderHome();
+}
+function setTab(t){$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));}
+function open(name,arg,fromTab){
+  const def=SCREENS[name]; if(!def) return;
+  if(fromTab){stack.length=0;} stack.push([name,arg]);
+  $$(".screen").forEach(s=>s.classList.remove("on"));
+  const sub=$("#sub"); sub.classList.add("on");
+  const tabbed=["cards","history","more"].includes(name);
+  $("#nav").style.display=tabbed?"flex":"none"; sub.style.bottom=tabbed?"64px":"0";
+  $("#backBtn").style.display=tabbed?"none":"grid";
+  if(tabbed) setTab(name);
+  $("#subTitle").textContent=typeof def.title==="function"?def.title(arg):def.title;
+  $("#subBody").innerHTML=def.render(arg);
+  sub.querySelector(".scroll").scrollTop=0;
+  def.bind&&def.bind(arg);
+}
+function back(){
+  if($("#sheetBg").classList.contains("on")){closeSheet();return true;}
+  if(!$("#sub").classList.contains("on")) return false;
+  stack.pop();
+  const prev=stack.pop();
+  if(prev) open(prev[0],prev[1],false); else showHome();
+  return true;
+}
+window.appBack=back;
+$("#backBtn").addEventListener("click",back);
+$("#nav").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.tab;t==="home"?showHome():open(t,null,true);});
+document.addEventListener("click",e=>{
+  const g=e.target.closest("[data-go]"); if(g){open(g.dataset.go,g.dataset.arg);return;}
+  const a=e.target.closest("[data-acct]"); if(a){open("account",a.dataset.acct);return;}
+  const t=e.target.closest("[data-tx]"); if(t){open("tx",+t.dataset.tx);return;}
+});
+
+/* ---------- Home rendering ---------- */
+const mask="••••••";
+function totalUSD(){return state.balances.USD+state.balances.NGN/RATES.NGN;}
+function renderHome(){
+  $("#totalBal").textContent=state.hidden?"$"+mask:fmt("USD",Math.round(totalUSD()));
+  $$(".money").forEach(el=>{const c=el.dataset.cur;el.textContent=state.hidden?SYM[c]+mask:fmt(c,state.balances[c]);});
+  $("#eyeSlash").style.display=state.hidden?"none":"";
+  $("#recentList").innerHTML=state.txs.slice(0,3).map(txRow).join("");
+}
+function txRow(t){
+  const cls=t.status==="Reversed"?"neg":(t.amt>0?"pos":"");
+  const amt=state.hidden?SYM[t.cur]+"•••":(t.amt>0?"+":"")+fmt(t.cur,t.amt,true);
+  return `<button class="tx" data-tx="${t.id}"><span class="ico">${esc(t.ico)}</span><span class="mid"><b>${esc(t.name)}</b><small>${esc(t.cat)} · ${esc(t.date)}</small></span><span class="am ${cls}">${amt}</span></button>`;
+}
+$("#eyeBtn").addEventListener("click",()=>{state.hidden=!state.hidden;renderHome();});
+$("#balPill").addEventListener("click",()=>{
+  sheet(`<h3 style="margin-bottom:10px">Balances (demo)</h3>`+Object.keys(state.balances).map(c=>`<div class="row"><span>${NAMES[c]}</span><b>${fmt(c,state.balances[c])}</b></div>`).join("")+`<div class="row"><span>Total in USD</span><b>${fmt("USD",totalUSD(),true)}</b></div><p style="font-size:11px;color:#8a93ae;margin-top:8px">Demo rate: $1 = ₦${RATES.NGN}</p><button class="btn ghost" onclick="closeSheet()">Close</button>`);
+});
+
+/* ---------- Sheet ---------- */
+function sheet(html){$("#sheet").innerHTML=html;$("#sheetBg").classList.add("on");}
+function closeSheet(){$("#sheetBg").classList.remove("on");}
+window.closeSheet=closeSheet;
+$("#sheetBg").addEventListener("click",e=>{if(e.target.id==="sheetBg")closeSheet();});
+
+/* ---------- Helpers for forms ---------- */
+const curOpts=(sel,list)=>(list||Object.keys(state.balances)).map(c=>`<option value="${c}" ${c===sel?"selected":""}>${c} · ${NAMES[c]}</option>`).join("");
+const chev=`<span class="chev">›</span>`;
+const okIcon=`<div class="bigok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>`;
+const demoNote=`<div class="banner-demo">Simulation only — no real money is moved and no external payment is made.</div>`;
+
+/* ---------- Screens ---------- */
+const SCREENS={
+  profile:{title:"Profile",render:()=>{const p=state.profile;return `
+    <div class="center" style="margin:8px 0 18px"><div class="avatar" style="width:72px;height:72px;font-size:26px;margin:0 auto">IA</div><b style="display:block;margin-top:10px;font-size:17px">${esc(p.first)} ${esc(p.last)}</b><small style="color:#8590AE">Demo account</small></div>
+    <div class="panel">
+      <label class="lbl">First name</label><input class="field" id="pf_first" value="${esc(p.first)}">
+      <label class="lbl">Last name</label><input class="field" id="pf_last" value="${esc(p.last)}">
+      <label class="lbl">Email</label><input class="field" id="pf_email" type="email" value="${esc(p.email)}"><div class="err" id="pf_err"></div>
+      <label class="lbl">Phone</label><input class="field" id="pf_phone" value="${esc(p.phone)}">
+      <label class="lbl">Country</label><input class="field" id="pf_country" value="${esc(p.country)}">
+      <button class="btn" id="pf_save">Save changes</button>
+    </div>`;},
+    bind:()=>$("#pf_save").onclick=()=>{
+      const em=$("#pf_email").value.trim();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){$("#pf_email").classList.add("bad");$("#pf_err").textContent="Enter a valid email";return;}
+      if(!$("#pf_first").value.trim()){toast("First name is required");return;}
+      Object.assign(state.profile,{first:$("#pf_first").value.trim(),last:$("#pf_last").value.trim(),email:em,phone:$("#pf_phone").value.trim(),country:$("#pf_country").value.trim()});
+      toast("Profile saved (locally)");
+    }},
+  notifications:{title:"Messages",render:()=>state.notifs.map(n=>`<div class="panel" style="display:flex;gap:12px"><div class="tx" style="all:unset"><span class="ico" style="width:36px;height:36px;border-radius:50%;background:#EEF2FD;display:grid;place-items:center;color:#1A56F0">●</span></div><div style="flex:1"><b style="font-size:14px">${esc(n.t)}</b><p style="font-size:13px;color:#6f7aa0;margin-top:2px">${esc(n.d)}</p></div><small style="color:#9aa3bd">${n.time}</small></div>`).join("")},
+  earn:{title:"Earn $5",render:()=>`
+    <div class="vcard" style="height:auto;padding:22px"><b style="font-size:22px">Invite friends, earn $5</b><p style="font-size:13px;opacity:.9;margin-top:6px">Demo referral program — rewards are simulated.</p></div>
+    <div class="panel"><label class="lbl" style="margin-top:0">Your referral code</label>
+      <div style="display:flex;gap:8px"><input class="field" readonly value="STRMX-IA5" id="refCode"><button class="btn" style="width:100px;margin:0" id="copyRef">Copy</button></div>
+      <div class="row" style="margin-top:10px"><span>Friends invited</span><b id="refCount">2</b></div><div class="row"><span>Rewards (simulated)</span><b id="refEarn">$10</b></div>
+      <button class="btn ghost" id="simRef">Simulate a friend joining</button></div>
+    <div class="panel"><b>How it works</b><p style="font-size:13px;color:#6f7aa0;margin-top:6px;line-height:1.5">1. Share your code.<br>2. Friend signs up and completes a first transfer.<br>3. You both get $5 (demo).</p></div>`,
+    bind:()=>{let n=2;$("#copyRef").onclick=()=>{try{navigator.clipboard.writeText("STRMX-IA5")}catch(e){}toast("Code copied");};$("#simRef").onclick=()=>{n++;$("#refCount").textContent=n;$("#refEarn").textContent="$"+n*5;toast("Simulated referral added");};}},
+  account:{title:a=>NAMES[a]+" account",render:a=>`
+    <div class="panel center" style="padding:22px"><small style="color:#7a86a8">Available balance (demo)</small><h1 style="font-size:30px;margin-top:4px">${state.hidden?SYM[a]+mask:fmt(a,state.balances[a],true)}</h1>
+      <div class="actions" style="margin-top:16px;gap:10px"><button class="act" data-go="add" data-arg="${a}"><i>＋</i><b>Add</b></button><button class="act" data-go="send" data-arg="${a}"><i>↗</i><b>Send</b></button><button class="act" data-go="convert" data-arg="${a}"><i>⇄</i><b>Convert</b></button></div></div>
+    <div class="panel"><b style="font-size:14px">Account details (sample)</b>
+      ${a==="USD"?`<div class="row"><span>Account holder</span><b>${esc(state.profile.first)} ${esc(state.profile.last)}</b></div><div class="row"><span>Account number</span><b>000000000</b></div><div class="row"><span>Routing (ACH)</span><b>000000000</b></div><div class="row"><span>Bank</span><b>Demo Bank N.A.</b></div><div class="row"><span>Type</span><b>Checking</b></div>`
+      :`<div class="row"><span>Account name</span><b>${esc(state.profile.first)} ${esc(state.profile.last)}</b></div><div class="row"><span>Account number</span><b>0000000000</b></div><div class="row"><span>Bank</span><b>Demo MFB</b></div>`}
+      <button class="btn ghost" onclick="window.__copy()">Copy details</button></div>
+    <div class="sec" style="margin:16px 0 10px"><h3>TRANSACTIONS</h3></div>
+    ${state.txs.filter(t=>t.cur===a).map(txRow).join("").replace(/class="tx"/g,'class="tx" style="margin:0 0 8px;width:100%"')||'<div class="empty">No transactions yet</div>'}`},
+  add:{title:"Add money",render:a=>`${demoNote}
+    <label class="lbl" style="margin-top:0">Currency</label><div class="chips" id="addCur">${Object.keys(state.balances).map(c=>`<button class="chip ${c===(a||"USD")?"on":""}" data-c="${c}">${c}</button>`).join("")}</div>
+    <label class="lbl">Funding method</label><div class="panel" id="addMethods" style="padding:4px 12px"></div>`,
+    bind:a=>{let cur=a||"USD";const methods={USD:[["ACH","Bank transfer (ACH)","1–3 business days"],["W","Wire transfer","Same day"],["C","Debit card","Instant · demo fee 2%"]],NGN:[["B","Bank transfer","Instant"],["U","USSD","Instant"],["C","Debit card","Instant · demo fee 1.5%"]]};
+      const draw=()=>{$("#addMethods").innerHTML=methods[cur].map(m=>`<button class="opt" data-m="${m[1]}"><i>${m[0]}</i><div><b>${m[1]}</b><small>${m[2]}</small></div>${chev}</button>`).join("");};
+      draw();
+      $("#addCur").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;cur=b.dataset.c;$$("#addCur .chip").forEach(x=>x.classList.toggle("on",x===b));draw();};
+      $("#addMethods").onclick=e=>{const b=e.target.closest(".opt");if(!b)return;sheet(`<h3>${esc(b.dataset.m)}</h3><p style="font-size:13px;color:#6f7aa0;margin:8px 0 12px">Sample instructions for ${cur}. In a live product, funds would only appear after the provider confirms receipt.</p><div class="row"><span>Reference</span><b>DEMO-${Math.floor(Math.random()*9e5+1e5)}</b></div><div class="row"><span>Status</span><b style="color:#B07A00">Not funded (demo)</b></div><button class="btn" onclick="closeSheet()">Got it</button>`);};}},
+  send:{title:"Send money",render:a=>`${demoNote}
+    <label class="lbl" style="margin-top:0">From</label><select class="field" id="sdCur">${curOpts(a||"USD")}</select>
+    <label class="lbl">Recipient name</label><input class="field" id="sdName" placeholder="Full name"><div class="err" id="eName"></div>
+    <label class="lbl">Account number</label><input class="field" id="sdAcct" inputmode="numeric" placeholder="10 digits"><div class="err" id="eAcct"></div>
+    <label class="lbl">Bank</label><select class="field" id="sdBank"><option value="">Select bank</option><option>Demo Bank A</option><option>Demo Bank B</option><option>Demo Bank C</option></select><div class="err" id="eBank"></div>
+    <label class="lbl">Amount</label><input class="field" id="sdAmt" inputmode="decimal" placeholder="0.00"><div class="err" id="eAmt"></div>
+    <button class="btn" id="sdGo">Continue</button>`,
+    bind:()=>{$("#sdGo").onclick=()=>{
+      const cur=$("#sdCur").value,name=$("#sdName").value.trim(),acct=$("#sdAcct").value.trim(),bank=$("#sdBank").value,amt=parseFloat($("#sdAmt").value);
+      let ok=true;const set=(id,f,msg)=>{$("#"+id).textContent=msg||"";if(msg)ok=false;};
+      set("eName",0,name.length<3?"Enter the recipient's full name":"");
+      set("eAcct",0,/^\d{10}$/.test(acct)?"":"Account number must be 10 digits");
+      set("eBank",0,bank?"":"Select a bank");
+      set("eAmt",0,!(amt>0)?"Enter an amount greater than 0":(amt>state.balances[cur]?"Amount exceeds demo balance":""));
+      if(!ok)return;
+      sheet(`<h3>Review transfer</h3><div class="row"><span>To</span><b>${esc(name)}</b></div><div class="row"><span>Account</span><b>${esc(acct)} · ${esc(bank)}</b></div><div class="row"><span>Amount</span><b>${fmt(cur,amt,true)}</b></div><div class="row"><span>Fee (demo)</span><b>${fmt(cur,0,true)}</b></div><button class="btn" id="sdConfirm">Confirm (simulated)</button><button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
+      $("#sdConfirm").onclick=()=>{state.balances[cur]-=amt;state.txs.unshift({id:Date.now(),name:"Sent to "+name,cat:"Transfer out (simulated)",cur,amt:-amt,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()});
+        sheet(`${okIcon}<h3 class="center">Simulated transfer complete</h3><p class="center" style="font-size:13px;color:#6f7aa0;margin:6px 0 10px">${fmt(cur,amt,true)} to ${esc(name)}.<br>This is a demo — no money was sent.</p><button class="btn" onclick="closeSheet();window.appHome()">Back to home</button>`);vib(30);};
+    };}},
+  convert:{title:"Convert",render:a=>`
+    <div class="banner-demo">Demo exchange rates — not live market data.</div>
+    <div class="panel"><label class="lbl" style="margin-top:0">From</label><div style="display:flex;gap:8px"><select class="field" style="width:120px" id="cvFrom">${curOpts(a||"USD",Object.keys(RATES))}</select><input class="field" id="cvAmt" inputmode="decimal" placeholder="0.00"></div><div class="err" id="cvErr"></div>
+    <label class="lbl">To</label><div style="display:flex;gap:8px"><select class="field" style="width:120px" id="cvTo">${curOpts(a==="NGN"?"USD":"NGN",Object.keys(RATES))}</select><input class="field" id="cvOut" readonly placeholder="0.00"></div>
+    <p style="font-size:12px;color:#7a86a8;margin-top:10px" id="cvRate"></p>
+    <button class="btn" id="cvGo">Convert (simulated)</button></div>`,
+    bind:()=>{const calc=()=>{const f=$("#cvFrom").value,t=$("#cvTo").value,v=parseFloat($("#cvAmt").value)||0;const r=RATES[t]/RATES[f];$("#cvRate").textContent=`Demo rate: 1 ${f} = ${r.toLocaleString("en-US",{maximumFractionDigits:6})} ${t}`;$("#cvOut").value=v?(v*r).toLocaleString("en-US",{maximumFractionDigits:2}):"";return [f,t,v,v*r];};
+      ["cvFrom","cvTo","cvAmt"].forEach(i=>$("#"+i).addEventListener("input",calc));calc();
+      $("#cvGo").onclick=()=>{const [f,t,v,o]=calc();$("#cvErr").textContent="";
+        if(f===t)return $("#cvErr").textContent="Choose two different currencies";
+        if(!(v>0))return $("#cvErr").textContent="Enter an amount";
+        if(state.balances[f]===undefined||v>state.balances[f])return $("#cvErr").textContent="Insufficient demo balance in "+f;
+        state.balances[f]-=v;state.balances[t]=(state.balances[t]||0)+o;
+        if(!SCREENS.__seen){}
+        state.txs.unshift({id:Date.now(),name:`Converted ${f} → ${t}`,cat:"Conversion (simulated)",cur:t,amt:o,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:"⇄"});
+        sheet(`${okIcon}<h3 class="center">Conversion simulated</h3><p class="center" style="font-size:13px;color:#6f7aa0;margin:6px 0 10px">${fmt(f,v,true)} → ${fmt(t,o,true)}</p><button class="btn" onclick="closeSheet();window.appHome()">Done</button>`);};}},
+  cards:{title:"Cards",render:()=>`
+    <div class="vcard ${state.cardFrozen?"frozen":""}" id="vcard"><div style="display:flex;justify-content:space-between"><b>Stromex · Virtual</b><b>VISA</b></div><div class="chip2"></div><div class="n" id="vnum">•••• •••• •••• 4242</div><div class="h"><span>${esc(state.profile.first.toUpperCase())} ${esc(state.profile.last.toUpperCase())}</span><span>12/29</span></div></div>
+    <div class="panel" style="padding:4px 12px">
+      <button class="opt" id="cShow"><i>👁</i><div><b>Show card details</b><small>Sample number only</small></div>${chev}</button>
+      <button class="opt" id="cFreeze"><i>❄</i><div><b>${state.cardFrozen?"Unfreeze card":"Freeze card"}</b><small>${state.cardFrozen?"Card is frozen":"Temporarily block payments"}</small></div>${chev}</button>
+      <button class="opt" id="cLimit"><i>⚙</i><div><b>Spending limit</b><small id="limTxt">$1,000 / month</small></div>${chev}</button>
+      <button class="opt" id="cNew"><i>＋</i><div><b>Create new card</b><small>Demo virtual card</small></div>${chev}</button>
+    </div>`,
+    bind:()=>{let shown=false;$("#cShow").onclick=()=>{shown=!shown;$("#vnum").textContent=shown?"4242 4242 4242 4242":"•••• •••• •••• 4242";};
+      $("#cFreeze").onclick=()=>{state.cardFrozen=!state.cardFrozen;open("cards",null,true);toast(state.cardFrozen?"Card frozen":"Card unfrozen");};
+      $("#cLimit").onclick=()=>{sheet(`<h3>Monthly limit</h3><input class="field" style="margin-top:12px" id="limIn" inputmode="numeric" value="1000"><button class="btn" id="limSave">Save</button>`);$("#limSave").onclick=()=>{const v=parseInt($("#limIn").value,10);if(!(v>0))return toast("Enter a valid limit");closeSheet();$("#limTxt").textContent=fmt("USD",v)+" / month";toast("Limit updated");};};
+      $("#cNew").onclick=()=>toast("New demo card created");}},
+  history:{title:"History",render:()=>`
+    <div class="chips" id="hf" style="margin-bottom:12px"><button class="chip on" data-f="all">All</button><button class="chip" data-f="in">Money in</button><button class="chip" data-f="out">Money out</button><button class="chip" data-f="USD">USD</button><button class="chip" data-f="NGN">NGN</button></div>
+    <input class="field" id="hq" placeholder="Search transactions" style="margin-bottom:12px"><div id="hl"></div>`,
+    bind:()=>{let f="all";const draw=()=>{const q=$("#hq").value.toLowerCase();const l=state.txs.filter(t=>(f==="all"||(f==="in"&&t.amt>0)||(f==="out"&&t.amt<0)||t.cur===f)&&t.name.toLowerCase().includes(q));
+      $("#hl").innerHTML=l.length?l.map(txRow).join("").replace(/class="tx"/g,'class="tx" style="margin:0 0 8px;width:100%"'):'<div class="empty">No matching transactions</div>';};
+      draw();$("#hq").oninput=draw;$("#hf").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;f=b.dataset.f;$$("#hf .chip").forEach(x=>x.classList.toggle("on",x===b));draw();};}},
+  tx:{title:"Transaction details",render:id=>{const t=state.txs.find(x=>x.id===id);if(!t)return '<div class="empty">Not found</div>';return `
+    <div class="panel center" style="padding:22px"><span class="ico" style="width:52px;height:52px;border-radius:50%;background:#EEF0F4;display:grid;place-items:center;margin:0 auto;font-weight:700;color:#536089">${esc(t.ico)}</span>
+      <b style="display:block;margin-top:10px">${esc(t.name)}</b><h1 style="font-size:28px;margin-top:4px;${t.status==="Reversed"?"text-decoration:line-through;color:#8B93AD":""}">${(t.amt>0?"+":"")+fmt(t.cur,t.amt,true)}</h1></div>
+    <div class="panel"><div class="row"><span>Status</span><b>${esc(t.status)}</b></div><div class="row"><span>Type</span><b>${esc(t.cat)}</b></div><div class="row"><span>Date</span><b>${esc(t.date)}</b></div><div class="row"><span>Currency</span><b>${t.cur}</b></div><div class="row"><span>Reference</span><b>DEMO-${String(t.id).slice(-6).padStart(6,"0")}</b></div></div>
+    <button class="btn ghost" id="txHelp">Report an issue</button>`;},bind:()=>{const b=$("#txHelp");b&&(b.onclick=()=>open("help"));}},
+  more:{title:"More",render:()=>`
+    <div class="panel" style="padding:4px 12px">
+      <button class="opt" data-go="profile"><i>IA</i><div><b>Profile</b><small>Personal details</small></div>${chev}</button>
+      <button class="opt" data-go="settings"><i>⚙</i><div><b>Settings</b><small>Security & preferences</small></div>${chev}</button>
+      <button class="opt" data-go="notifications"><i>✉</i><div><b>Messages</b><small>Notifications</small></div>${chev}</button>
+      <button class="opt" data-go="earn"><i>$</i><div><b>Refer & earn</b><small>Invite friends</small></div>${chev}</button>
+      <button class="opt" data-go="help"><i>?</i><div><b>Help & support</b><small>FAQs and contact</small></div>${chev}</button>
+      <button class="opt" id="lockNow"><i>🔒</i><div><b>Lock app</b><small>Replay the unlock screen</small></div>${chev}</button>
+    </div><p style="text-align:center;font-size:11px;color:#9aa3bd;margin-top:10px">Stromex Wallet Demo v0.1 · prototype with sample data</p>`,
+    bind:()=>{$("#lockNow").onclick=()=>location.reload();}},
+  settings:{title:"Settings",render:()=>`
+    <div class="panel" style="padding:4px 12px">${[["notif","Push notifications"],["biometric","Unlock animation on launch"],["dark","Dark mode (coming soon)"]].map(([k,l])=>`<div class="row"><b style="text-align:left;font-weight:500">${l}</b><button class="toggle ${state.settings[k]?"on":""}" data-k="${k}" aria-label="${l}"></button></div>`).join("")}</div>
+    <div class="panel" style="padding:4px 12px"><button class="opt" id="chgPin"><i>#</i><div><b>Change PIN</b><small>Demo only</small></div>${chev}</button><button class="opt" id="lang"><i>A</i><div><b>Language</b><small>English</small></div>${chev}</button></div>`,
+    bind:()=>{$$("#subBody .toggle").forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(k==="dark")return toast("Coming soon");state.settings[k]=!state.settings[k];t.classList.toggle("on");});
+      $("#chgPin").onclick=()=>{sheet(`<h3>Change PIN</h3><label class="lbl">New PIN</label><input class="field" id="pin1" type="password" inputmode="numeric" maxlength="4"><label class="lbl">Confirm PIN</label><input class="field" id="pin2" type="password" inputmode="numeric" maxlength="4"><div class="err" id="pinErr"></div><button class="btn" id="pinSave">Save</button>`);$("#pinSave").onclick=()=>{const a=$("#pin1").value,b=$("#pin2").value;if(!/^\d{4}$/.test(a))return $("#pinErr").textContent="PIN must be 4 digits";if(a!==b)return $("#pinErr").textContent="PINs do not match";closeSheet();toast("PIN updated (demo)");};};
+      $("#lang").onclick=()=>toast("Only English in this demo");}},
+  help:{title:"Help & support",render:()=>`
+    ${[["How do I add money?","Tap Add money on Home, pick a currency and a funding method. In this demo nothing is actually funded."],["How long do transfers take?","In a live product this depends on the corridor. Here transfers are simulated instantly."],["Are exchange rates live?","No. The demo uses fixed sample rates."],["Is my data stored?","Changes live only in memory and reset when the app restarts."]].map(([q,a])=>`<details class="panel"><summary style="font-weight:600;font-size:14px;cursor:pointer">${q}</summary><p style="font-size:13px;color:#6f7aa0;margin-top:8px;line-height:1.5">${a}</p></details>`).join("")}
+    <div class="panel"><b>Contact support</b><textarea class="field" id="hMsg" style="height:90px;padding:10px;margin-top:10px" placeholder="Describe your issue"></textarea><div class="err" id="hErr"></div><button class="btn" id="hSend">Send message</button></div>`,
+    bind:()=>{$("#hSend").onclick=()=>{if($("#hMsg").value.trim().length<5)return $("#hErr").textContent="Please write a few words";$("#hErr").textContent="";$("#hMsg").value="";toast("Message sent (demo)");};}}
+};
+window.appHome=showHome;
+window.__copy=()=>toast("Details copied");
+})();
+</script>
+</body>
+</html>
