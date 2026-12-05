@@ -12,6 +12,8 @@ ANDROID_HOME=/path/to/sdk ./build.sh      # needs build-tools 34.0.0 + platforms
 adb install -r release/stromex-wallet-demo-debug.apk
 ```
 
+See PROJECT_GUIDE.md for the full project guide and data inventory.
+
 ## Data layer
 
 All account data comes through `assets/js/api.js` (`window.WalletApi`): `getProfile`, `getAccounts`,
