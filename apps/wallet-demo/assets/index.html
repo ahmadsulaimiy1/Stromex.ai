@@ -169,6 +169,14 @@ input,select{font:inherit}
 .sheet{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:18px 16px 22px;max-height:80%;overflow:auto}
 .toastmsg{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);background:#1b2033;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toastmsg.on{opacity:1}
+.kyc{margin:8px 12px 0;display:flex;align-items:center;gap:10px;width:calc(100% - 24px);text-align:left;background:#EEF3FF;border:1px solid #CBD8FB;border-radius:7px;padding:9px 12px}
+.kyc .dot{width:28px;height:28px;border-radius:50%;background:#1A56F0;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:0 0 28px}
+.kyc b{display:block;font-size:13px;color:#13235C}.kyc small{font-size:11.5px;color:#4E5E8E}
+.kyc.pending{background:#FFF7E3;border-color:#F2D38A}.kyc.pending .dot{background:#C98A00}.kyc.pending b{color:#6B4A00}
+.kyc.fix{background:#FDECEC;border-color:#F3B9BB}.kyc.fix .dot{background:#E3141B}.kyc.fix b{color:#8A1015}
+.steps{display:flex;gap:6px;margin-bottom:14px}.steps span{flex:1;height:4px;border-radius:2px;background:#DCDFE7}.steps span.on{background:#1A56F0}
+.upl{display:flex;align-items:center;justify-content:center;height:96px;border:1.5px dashed #B9C4E3;border-radius:12px;background:#F7F9FE;color:#4E5E8E;font-size:13px;cursor:pointer;text-align:center;padding:8px}
+.upl.done{border-style:solid;border-color:#13955A;color:#13955A;background:#EEF9F3}
 .hidden-val{letter-spacing:2px}
 </style>
 </head>
@@ -231,6 +239,7 @@ input,select{font:inherit}
       <svg viewBox="0 0 34 30"><path d="M17 1.5L33 28.5H1z" fill="#E5141B" stroke="#E5141B" stroke-width="2" stroke-linejoin="round"/><rect x="15.4" y="10" width="3.2" height="10" rx="1.4" fill="#fff"/><circle cx="17" cy="24" r="1.9" fill="#fff"/></svg>
       <p>Demo mode: sample data only. No real funds or accounts.</p>
     </div>
+    <button class="kyc" id="kycBar" data-go="kyc"></button>
 
     <button class="pill" id="balPill" style="display:flex">
       <span class="flags">
@@ -318,6 +327,7 @@ const state = {
   balances:{USD:12480, NGN:1872075},
   profile:{first:"Ibrahim", last:"Ahmad", email:"demo.user@example.com", phone:"+234 800 000 0000", country:"Nigeria"},
   cardFrozen:false,
+  kyc:{status:'none',data:{}},
   settings:{notif:true, biometric:true, dark:false},
   txs:[
     {id:1,name:"Google One",cat:"Card payment",cur:"USD",amt:-2.73,date:"2026-12-04 09:12",status:"Reversed",ico:"G"},
@@ -337,6 +347,9 @@ const state = {
   ]
 };
 try{const sb=JSON.parse(localStorage.getItem("testBalances")||"null");if(sb&&sb.USD>=0&&sb.NGN>=0)state.balances={USD:+sb.USD,NGN:+sb.NGN};}catch(e){}
+try{const k=JSON.parse(localStorage.getItem("kyc")||"null");if(k&&k.status)state.kyc=k;}catch(e){}
+const saveKyc=()=>{try{localStorage.setItem("kyc",JSON.stringify(state.kyc))}catch(e){}};
+const KYC_TXT={none:["!","Verify your identity","Complete KYC to unlock sending and higher limits"],pending:["…","Verification under review","Usually 1–2 business days. Tap to view status"],fix:["!","Action needed on your verification","A document needs to be re-submitted"],approved:["✓","",""]};
 const saveBal=()=>{try{localStorage.setItem("testBalances",JSON.stringify(state.balances))}catch(e){}};
 const fmt=(cur,v,dec)=>{const n=Math.abs(v);const s=n.toLocaleString("en-US",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});return (v<0?"-":"")+SYM[cur]+s;};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -403,7 +416,9 @@ document.addEventListener("click",e=>{
 /* ---------- Home rendering ---------- */
 const mask="••••••";
 function totalUSD(){return state.balances.USD+state.balances.NGN/RATES.NGN;}
+function renderKycBar(){const k=state.kyc.status,b=$("#kycBar");if(k==="approved"){b.style.display="none";return;}b.style.display="flex";b.className="kyc "+(k==="none"?"":k);const t=KYC_TXT[k];b.innerHTML=`<span class="dot">${t[0]}</span><span style="flex:1"><b>${t[1]}</b><small>${t[2]}</small></span><span style="color:#8a93ae">›</span>`;}
 function renderHome(){
+  renderKycBar();
   $("#totalBal").textContent=state.hidden?"$"+mask:fmt("USD",Math.round(totalUSD()));
   $$(".money").forEach(el=>{const c=el.dataset.cur;el.textContent=state.hidden?SYM[c]+mask:fmt(c,state.balances[c]);});
   $("#eyeSlash").style.display=state.hidden?"none":"";
@@ -484,6 +499,7 @@ const SCREENS={
     <label class="lbl">Amount</label><input class="field" id="sdAmt" inputmode="decimal" placeholder="0.00"><div class="err" id="eAmt"></div>
     <button class="btn" id="sdGo">Continue</button>`,
     bind:()=>{$("#sdGo").onclick=()=>{
+      if(state.kyc.status!=="approved"){sheet(`<h3>Verification required</h3><p style="font-size:13px;color:#6f7aa0;margin:8px 0 6px;line-height:1.5">Sending is available once identity verification (KYC) is approved. Current status: <b>${{none:"Not started",pending:"Under review",fix:"Action needed"}[state.kyc.status]}</b>.</p><button class="btn" onclick="closeSheet();window.__open('kyc')">${state.kyc.status==="pending"?"View status":"Continue verification"}</button><button class="btn ghost" onclick="closeSheet()">Not now</button>`);return;}
       const cur=$("#sdCur").value,name=$("#sdName").value.trim(),acct=$("#sdAcct").value.trim(),bank=$("#sdBank").value,amt=parseFloat($("#sdAmt").value);
       let ok=true;const set=(id,f,msg)=>{$("#"+id).textContent=msg||"";if(msg)ok=false;};
       set("eName",0,name.length<3?"Enter the recipient's full name":"");
@@ -540,29 +556,78 @@ const SCREENS={
       <button class="opt" data-go="settings"><i>⚙</i><div><b>Settings</b><small>Security & preferences</small></div>${chev}</button>
       <button class="opt" data-go="notifications"><i>✉</i><div><b>Messages</b><small>Notifications</small></div>${chev}</button>
       <button class="opt" data-go="earn"><i>$</i><div><b>Refer & earn</b><small>Invite friends</small></div>${chev}</button>
+      <button class="opt" data-go="kyc"><i>ID</i><div><b>Identity verification</b><small id="kycMore"></small></div>${chev}</button>
       <button class="opt" data-go="help"><i>?</i><div><b>Help & support</b><small>FAQs and contact</small></div>${chev}</button>
       <button class="opt" id="lockNow"><i>🔒</i><div><b>Lock app</b><small>Replay the unlock screen</small></div>${chev}</button>
     </div><p style="text-align:center;font-size:11px;color:#9aa3bd;margin-top:10px">Stromex Wallet Demo v0.1 · prototype with sample data</p>`,
-    bind:()=>{$("#lockNow").onclick=()=>location.reload();}},
+    bind:()=>{$("#kycMore").textContent={none:"Not started",pending:"Under review",fix:"Action needed",approved:"Verified"}[state.kyc.status];$("#lockNow").onclick=()=>location.reload();}},
   settings:{title:"Settings",render:()=>`
     <div class="panel" style="padding:4px 12px">${[["notif","Push notifications"],["biometric","Unlock animation on launch"],["dark","Dark mode (coming soon)"]].map(([k,l])=>`<div class="row"><b style="text-align:left;font-weight:500">${l}</b><button class="toggle ${state.settings[k]?"on":""}" data-k="${k}" aria-label="${l}"></button></div>`).join("")}</div>
     <div class="panel"><b style="font-size:14px">Test balances</b><p style="font-size:12px;color:#7a86a8;margin-top:4px">For reviewers. Values are stored on this device only. The demo labels stay visible.</p>
       <label class="lbl">USD balance</label><input class="field" id="tbUSD" inputmode="decimal" value="${state.balances.USD}"><div class="err" id="tbUSDErr"></div>
       <label class="lbl">NGN balance</label><input class="field" id="tbNGN" inputmode="decimal" value="${state.balances.NGN}"><div class="err" id="tbNGNErr"></div>
       <button class="btn" id="tbSave">Save balances</button><button class="btn ghost" id="tbReset">Reset to defaults</button></div>
+    <div class="panel"><b style="font-size:14px">KYC review outcome (reviewer)</b><p style="font-size:12px;color:#7a86a8;margin:4px 0 10px">Simulates the compliance team's decision.</p>
+      <div class="chips" id="kycSim">${[["none","Not started"],["pending","Under review"],["fix","Action needed"],["approved","Approved"]].map(([k,l])=>`<button class="chip ${state.kyc.status===k?"on":""}" data-k="${k}">${l}</button>`).join("")}</div></div>
     <div class="panel" style="padding:4px 12px"><button class="opt" id="chgPin"><i>#</i><div><b>Change PIN</b><small>Demo only</small></div>${chev}</button><button class="opt" id="lang"><i>A</i><div><b>Language</b><small>English</small></div>${chev}</button></div>`,
     bind:()=>{$$("#subBody .toggle").forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(k==="dark")return toast("Coming soon");state.settings[k]=!state.settings[k];t.classList.toggle("on");});
       $("#chgPin").onclick=()=>{sheet(`<h3>Change PIN</h3><label class="lbl">New PIN</label><input class="field" id="pin1" type="password" inputmode="numeric" maxlength="4"><label class="lbl">Confirm PIN</label><input class="field" id="pin2" type="password" inputmode="numeric" maxlength="4"><div class="err" id="pinErr"></div><button class="btn" id="pinSave">Save</button>`);$("#pinSave").onclick=()=>{const a=$("#pin1").value,b=$("#pin2").value;if(!/^\d{4}$/.test(a))return $("#pinErr").textContent="PIN must be 4 digits";if(a!==b)return $("#pinErr").textContent="PINs do not match";closeSheet();toast("PIN updated (demo)");};};
       $("#lang").onclick=()=>toast("Only English in this demo");
       const parse=(id)=>{const raw=$("#"+id).value.replace(/[,\s]/g,"");const v=Number(raw);const bad=raw===""||!isFinite(v)||v<0||v>1e12;$("#"+id+"Err").textContent=bad?"Enter a number from 0 to 1,000,000,000,000":"";$("#"+id).classList.toggle("bad",bad);return bad?null:Math.round(v*100)/100;};
       $("#tbSave").onclick=()=>{const u=parse("tbUSD"),n=parse("tbNGN");if(u===null||n===null)return;state.balances.USD=u;state.balances.NGN=n;saveBal();renderHome();toast("Test balances saved");};
+      $("#kycSim").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;state.kyc.status=b.dataset.k;saveKyc();$$("#kycSim .chip").forEach(x=>x.classList.toggle("on",x===b));toast("KYC status: "+b.textContent);};
       $("#tbReset").onclick=()=>{state.balances={USD:12480,NGN:1872075};try{localStorage.removeItem("testBalances")}catch(e){};$("#tbUSD").value=12480;$("#tbNGN").value=1872075;renderHome();toast("Balances reset");};}},
+  kyc:{title:"Identity verification",render:()=>{const k=state.kyc.status;
+    if(k==="pending"||k==="approved")return `
+      ${k==="approved"?okIcon:`<div class="bigok" style="background:#FFF4DA;color:#C98A00"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>`}
+      <h3 class="center">${k==="approved"?"You're verified":"Verification under review"}</h3>
+      <p class="center" style="font-size:13px;color:#6f7aa0;margin:6px 0 16px;line-height:1.5">${k==="approved"?"All account features are available.":"We're checking your documents. This usually takes 1–2 business days. You can still view your balances and history."}</p>
+      <div class="panel">${[["Personal details","done"],["ID document","done"],["Selfie check","done"],["Compliance review",k==="approved"?"done":"wait"]].map(([l,st])=>`<div class="row"><span>${l}</span><b style="color:${st==="done"?"#13955A":"#C98A00"}">${st==="done"?"Completed":"In progress"}</b></div>`).join("")}
+        <div class="row"><span>Submitted</span><b>${esc(state.kyc.data.submitted||"-")}</b></div><div class="row"><span>Reference</span><b>${esc(state.kyc.data.ref||"-")}</b></div></div>
+      <button class="btn ghost" onclick="window.__open('help')">Questions? Contact support</button>`;
+    return `<div class="steps" id="kSteps"><span class="on"></span><span></span><span></span><span></span></div><div id="kBody"></div>`;},
+    bind:()=>{const k=state.kyc.status;if(k==="pending"||k==="approved")return;
+      const d=Object.assign({first:state.profile.first,last:state.profile.last,dob:"",nat:"Nigeria",addr:"",bvn:"",idType:"Passport",idNo:"",idFile:"",selfie:false},state.kyc.data);
+      let step=0;const steps=$$("#kSteps span");
+      const lbl=(t,id,v,attrs)=>`<label class="lbl">${t}</label><input class="field" id="${id}" value="${esc(v||"")}" ${attrs||""}><div class="err" id="${id}E"></div>`;
+      const err=(id,m)=>{$("#"+id+"E").textContent=m||"";$("#"+id).classList.toggle("bad",!!m);return !m;};
+      const views=[
+        ()=>`${k==="fix"?`<div class="banner-demo" style="background:#FDECEC;border-color:#F3B9BB;color:#8A1015">Your ID photo was unclear. Please re-upload it in step 2.</div>`:""}<b>Personal details</b><p style="font-size:12px;color:#7a86a8;margin-top:2px">As shown on your government ID.</p>
+          ${lbl("First name","kF",d.first)}${lbl("Last name","kL",d.last)}${lbl("Date of birth","kD",d.dob,'type="date"')}
+          ${lbl("Nationality","kN",d.nat)}${lbl("Residential address","kA",d.addr,'placeholder="Street, city, state"')}${lbl("BVN (11 digits)","kB",d.bvn,'inputmode="numeric" maxlength="11"')}`,
+        ()=>`<b>ID document</b><label class="lbl">Document type</label><select class="field" id="kT">${["Passport","National ID (NIN)","Driver's licence","Voter's card"].map(o=>`<option ${o===d.idType?"selected":""}>${o}</option>`).join("")}</select>
+          ${lbl("Document number","kI",d.idNo)}<label class="lbl">Photo of document</label><label class="upl ${d.idFile?"done":""}" id="kUp"><span class="ut">${d.idFile?"✓ "+esc(d.idFile):"Tap to upload a clear photo<br>JPG, PNG or PDF"}</span><input type="file" id="kFile" accept="image/*,.pdf" hidden></label><div class="err" id="kUpE"></div>`,
+        ()=>`<b>Selfie check</b><p style="font-size:13px;color:#6f7aa0;margin:6px 0 12px;line-height:1.5">We compare a selfie with your ID photo. Good light, no glasses or hat.</p>
+          <label class="upl ${d.selfie?"done":""}" id="kSelf" style="height:140px;border-radius:70px;width:140px;margin:0 auto"><span class="ut">${d.selfie?"✓ Selfie added":"Tap to take selfie"}</span><input type="file" id="kSelfFile" accept="image/*" capture="user" hidden></label><div class="err center" id="kSelfE"></div>`,
+        ()=>`<b>Review and submit</b><div class="panel" style="margin-top:10px">${[["Name",d.first+" "+d.last],["Date of birth",d.dob],["Nationality",d.nat],["Address",d.addr],["BVN","•••••••"+d.bvn.slice(-4)],["ID",d.idType+" · "+d.idNo],["Document",d.idFile],["Selfie","Added"]].map(([a,b])=>`<div class="row"><span>${a}</span><b>${esc(b)}</b></div>`).join("")}</div>
+          <label style="display:flex;gap:10px;font-size:12.5px;color:#4E5E8E;line-height:1.4"><input type="checkbox" id="kOk" style="margin-top:2px"> I confirm this information is accurate and consent to identity checks as described in the privacy notice.</label><div class="err" id="kOkE"></div>`
+      ];
+      const draw=()=>{steps.forEach((x,i)=>x.classList.toggle("on",i<=step));
+        $("#kBody").innerHTML=views[step]()+`<button class="btn" id="kNext">${step===3?"Submit for review":"Continue"}</button>${step?'<button class="btn ghost" id="kPrev">Back</button>':""}`;
+        $("#kNext").onclick=next;if(step)$("#kPrev").onclick=()=>{step--;draw();};
+        if(step===1)$("#kFile").onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>10*1024*1024)return err("kUp","File must be under 10 MB");d.idFile=f.name;$("#kUp").classList.add("done");$("#kUp .ut").textContent="✓ "+f.name;err("kUp","");};
+        if(step===2)$("#kSelfFile").onchange=e=>{if(!e.target.files[0])return;d.selfie=true;$("#kSelf").classList.add("done");$("#kSelf .ut").textContent="✓ Selfie added";$("#kSelfE").textContent="";};
+        $("#sub .scroll").scrollTop=0;};
+      const next=()=>{
+        if(step===0){const v=id=>$("#"+id).value.trim();let ok=true;
+          ok=err("kF",v("kF")?"":"Required")&&ok;ok=err("kL",v("kL")?"":"Required")&&ok;
+          const dob=new Date(v("kD")),age=(Date.now()-dob)/31557600000;ok=err("kD",!v("kD")?"Required":(age<18?"You must be 18 or older":""))&&ok;
+          ok=err("kN",v("kN")?"":"Required")&&ok;ok=err("kA",v("kA").length>=8?"":"Enter your full address")&&ok;ok=err("kB",/^\d{11}$/.test(v("kB"))?"":"BVN must be 11 digits")&&ok;
+          if(!ok)return;Object.assign(d,{first:v("kF"),last:v("kL"),dob:v("kD"),nat:v("kN"),addr:v("kA"),bvn:v("kB")});}
+        if(step===1){d.idType=$("#kT").value;const n=$("#kI").value.trim();const a=err("kI",n.length>=5?"":"Enter the document number");const b=err("kUp",d.idFile?"":"Upload a photo of the document");if(!a||!b)return;d.idNo=n;}
+        if(step===2&&!d.selfie){$("#kSelfE").textContent="Add a selfie to continue";return;}
+        if(step===3){if(!$("#kOk").checked){$("#kOkE").textContent="Please confirm to submit";return;}
+          d.submitted=new Date().toISOString().slice(0,16).replace("T"," ");d.ref="KYC-"+Math.floor(Math.random()*9e6+1e6);
+          state.kyc={status:"pending",data:d};saveKyc();renderKycBar();open("kyc");stack.splice(-2,1);toast("Submitted for review");return;}
+        step++;draw();};
+      draw();}},
   help:{title:"Help & support",render:()=>`
     ${[["How do I add money?","Tap Add money on Home, pick a currency and a funding method. In this demo nothing is actually funded."],["How long do transfers take?","In a live product this depends on the corridor. Here transfers are simulated instantly."],["Are exchange rates live?","No. The demo uses fixed sample rates."],["Is my data stored?","Changes live only in memory and reset when the app restarts."]].map(([q,a])=>`<details class="panel"><summary style="font-weight:600;font-size:14px;cursor:pointer">${q}</summary><p style="font-size:13px;color:#6f7aa0;margin-top:8px;line-height:1.5">${a}</p></details>`).join("")}
     <div class="panel"><b>Contact support</b><textarea class="field" id="hMsg" style="height:90px;padding:10px;margin-top:10px" placeholder="Describe your issue"></textarea><div class="err" id="hErr"></div><button class="btn" id="hSend">Send message</button></div>`,
     bind:()=>{$("#hSend").onclick=()=>{if($("#hMsg").value.trim().length<5)return $("#hErr").textContent="Please write a few words";$("#hErr").textContent="";$("#hMsg").value="";toast("Message sent (demo)");};}}
 };
 window.appHome=showHome;
+window.__open=n=>open(n);
 window.__copy=()=>toast("Details copied");
 })();
 </script>
