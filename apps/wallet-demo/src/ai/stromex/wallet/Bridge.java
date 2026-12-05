@@ -29,6 +29,15 @@ final class Bridge {
     }
 
     @JavascriptInterface
+    public void shareText(String title, String text) {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(android.content.Intent.EXTRA_SUBJECT, title);
+        i.putExtra(android.content.Intent.EXTRA_TEXT, text);
+        activity.startActivity(android.content.Intent.createChooser(i, title));
+    }
+
+    @JavascriptInterface
     public void exit() { activity.finish(); }
 
     @JavascriptInterface

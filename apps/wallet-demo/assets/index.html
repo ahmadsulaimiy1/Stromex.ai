@@ -143,7 +143,7 @@ input,select{font:inherit}
 .btn.ghost{background:#fff;color:var(--blue);border:1px solid #CFD8F8}
 .btn:disabled{opacity:.5}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{padding:8px 14px;border-radius:18px;border:1px solid #DCDFE7;background:#fff;font-size:13px;font-weight:500}
+.chip{white-space:nowrap;flex:0 0 auto;padding:8px 14px;border-radius:18px;border:1px solid #DCDFE7;background:#fff;font-size:13px;font-weight:500}
 .chip.on{background:#E9EFFE;border-color:var(--blue);color:var(--blue)}
 .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 4px;border-bottom:1px solid #F0F1F5}
 .opt:last-child{border-bottom:0}
@@ -188,6 +188,15 @@ input,select{font:inherit}
 .dcopy:active{background:#EEF1F8}
 .dmore{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;color:#1A56F0;font-size:15px;font-weight:500;padding:12px 0 14px}
 .dshare{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:12px;background:#F1F3F7;border:1px solid #DFE2EA;font-size:16px;font-weight:600;color:#141824}
+.hsum{background:#fff;border:1px solid #E6E8EE;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.hs-t{font-size:12px;color:#7A86A8;font-weight:500;margin-bottom:8px}
+.hs-g{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.hs-g span{display:block;font-size:11px;color:#8590AE}.hs-g b{font-size:14px;font-weight:700;color:#202638}.hs-g b.pos{color:#13955A}
+.hmonth{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#7584AA;font-weight:600;margin:14px 2px 8px}
+.slide{animation:slideIn .22s cubic-bezier(.2,.8,.3,1)}
+@keyframes slideIn{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
+.tx:active,.opt:active,.ccard:active{background:#F1F3F8}
+.btn:active{filter:brightness(.94)}
 .hidden-val{letter-spacing:2px}
 </style>
 </head>
@@ -362,6 +371,8 @@ const ready=Promise.all([WalletApi.getProfile(),WalletApi.getAccounts(),WalletAp
 const saveBal=()=>{try{localStorage.setItem("testBalances",JSON.stringify(state.balances))}catch(e){}};
 const fmt=(cur,v,dec)=>{const n=Math.abs(v);const s=n.toLocaleString("en-US",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});return (v<0?"-":"")+SYM[cur]+s;};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const monthName=ym=>MONTHS[+ym.slice(5,7)-1]+" "+ym.slice(0,4);
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1800);};
 const clip=t=>{try{if(native)window.Native.copy(t);else navigator.clipboard.writeText(t).catch(()=>{});}catch(e){}};
 const vib=ms=>{try{native?window.Native.vibrate(ms):navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
@@ -397,6 +408,7 @@ function open(name,arg,fromTab){
   if(fromTab){stack.length=0;} stack.push([name,arg]);
   $$(".screen").forEach(s=>s.classList.remove("on"));
   const sub=$("#sub"); sub.classList.add("on");
+  sub.classList.remove("slide"); if(!fromTab){void sub.offsetWidth; sub.classList.add("slide");}
   const tabbed=["cards","history","more"].includes(name);
   $("#nav").style.display=tabbed?"flex":"none"; sub.style.bottom=tabbed?"64px":"0";
   $("#backBtn").style.display=tabbed?"none":"grid";
@@ -508,7 +520,7 @@ const SCREENS={
         $$("#accBody .dcopy").forEach(b=>b.onclick=()=>{const [k,v]=F[+b.dataset.i];copy(v,k);});
         $("#accMore").onclick=()=>{open=!open;draw();};
         $("#accShare").onclick=()=>{const txt=F.map(([k,v])=>k+": "+v).join("\n")+"\n(Sample details: demo app)";
-          if(navigator.share)navigator.share({title:NAMES[a]+" account details",text:txt}).catch(()=>{});else copy(txt,"Account details");};};
+          if(native){try{window.Native.shareText(NAMES[a]+" account details",txt)}catch(e){copy(txt,"Account details")}}else if(navigator.share)navigator.share({title:NAMES[a]+" account details",text:txt}).catch(()=>{});else copy(txt,"Account details");};};
       $("#accSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.t;draw();};
       draw();}},
   add:{title:"Add money",render:a=>`${demoNote}
@@ -567,12 +579,34 @@ const SCREENS={
       $("#cFreeze").onclick=()=>{state.cardFrozen=!state.cardFrozen;open("cards",null,true);toast(state.cardFrozen?"Card frozen":"Card unfrozen");};
       $("#cLimit").onclick=()=>{sheet(`<h3>Monthly limit</h3><input class="field" style="margin-top:12px" id="limIn" inputmode="numeric" value="1000"><button class="btn" id="limSave">Save</button>`);$("#limSave").onclick=()=>{const v=parseInt($("#limIn").value,10);if(!(v>0))return toast("Enter a valid limit");closeSheet();$("#limTxt").textContent=fmt("USD",v)+" / month";toast("Limit updated");};};
       $("#cNew").onclick=()=>toast("New demo card created");}},
-  history:{title:"History",render:()=>`
-    <div class="chips" id="hf" style="margin-bottom:12px"><button class="chip on" data-f="all">All</button><button class="chip" data-f="in">Money in</button><button class="chip" data-f="out">Money out</button><button class="chip" data-f="USD">USD</button><button class="chip" data-f="NGN">NGN</button></div>
-    <input class="field" id="hq" placeholder="Search transactions" style="margin-bottom:12px"><div id="hl"></div>`,
-    bind:()=>{let f="all";const draw=()=>{const q=$("#hq").value.toLowerCase();const l=state.txs.filter(t=>(f==="all"||(f==="in"&&t.amt>0)||(f==="out"&&t.amt<0)||t.cur===f)&&t.name.toLowerCase().includes(q));
-      $("#hl").innerHTML=l.length?l.map(txRow).join("").replace(/class="tx"/g,'class="tx" style="margin:0 0 8px;width:100%"'):'<div class="empty">No matching transactions</div>';};
-      draw();$("#hq").oninput=draw;$("#hf").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;f=b.dataset.f;$$("#hf .chip").forEach(x=>x.classList.toggle("on",x===b));draw();};}},
+  history:{title:"History",render:()=>{
+    const months=[...new Set(state.txs.map(t=>t.date.slice(0,7)))];
+    return `
+    <div class="hsum" id="hsum"></div>
+    <div style="display:flex;gap:8px;margin-bottom:10px"><select class="field" id="hp" style="flex:1"><option value="all">All time</option>${months.map(m=>`<option value="${m}">${monthName(m)}</option>`).join("")}</select>
+      <button class="btn ghost" id="hStmt" style="width:auto;padding:0 14px;margin:0;height:46px;border-radius:10px;font-size:13px">Statement</button></div>
+    <div class="chips" id="hf" style="margin-bottom:10px;flex-wrap:nowrap;overflow-x:auto"><button class="chip on" data-f="all">All</button><button class="chip" data-f="in">Money in</button><button class="chip" data-f="out">Money out</button><button class="chip" data-f="USD">USD</button><button class="chip" data-f="NGN">NGN</button></div>
+    <input class="field" id="hq" placeholder="Search transactions" style="margin-bottom:12px"><div id="hl"></div>`;},
+    bind:()=>{let f="all",shown=40,list=[];
+      const filt=()=>{const q=$("#hq").value.toLowerCase(),per=$("#hp").value;
+        return state.txs.filter(t=>(f==="all"||(f==="in"&&t.amt>0)||(f==="out"&&t.amt<0)||t.cur===f)&&(per==="all"||t.date.startsWith(per))&&(t.name.toLowerCase().includes(q)||t.cat.toLowerCase().includes(q)));};
+      const sum=()=>{const s={USD:[0,0],NGN:[0,0]};list.forEach(t=>{if(t.status==="Reversed"||!s[t.cur])return;s[t.cur][t.amt>0?0:1]+=t.amt;});
+        const h=state.hidden;const v=(c,x)=>h?SYM[c]+"•••":fmt(c,x,true);
+        $("#hsum").innerHTML=`<div class="hs-t">${$("#hp").value==="all"?"All time":monthName($("#hp").value)} · ${list.length} transaction${list.length===1?"":"s"}</div>
+          <div class="hs-g">${["USD","NGN"].map(c=>`<div><span>${c} in</span><b class="pos">+${v(c,s[c][0])}</b></div><div><span>${c} out</span><b>${v(c,s[c][1])}</b></div>`).join("")}</div>`;};
+      const draw=()=>{list=filt();sum();
+        if(!list.length){$("#hl").innerHTML='<div class="empty">No matching transactions</div>';return;}
+        let html="",cur="";list.slice(0,shown).forEach(t=>{const m=t.date.slice(0,7);if(m!==cur){cur=m;html+=`<div class="hmonth">${monthName(m)}</div>`;}html+=txRow(t).replace('class="tx"','class="tx" style="margin:0 0 8px;width:100%"');});
+        if(list.length>shown)html+=`<button class="btn ghost" id="hMore">Show more (${list.length-shown} left)</button>`;
+        $("#hl").innerHTML=html;const mb=$("#hMore");if(mb)mb.onclick=()=>{shown+=40;draw();};};
+      const reset=()=>{shown=40;draw();};
+      draw();$("#hq").oninput=reset;$("#hp").onchange=reset;
+      $("#hf").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;f=b.dataset.f;$$("#hf .chip").forEach(x=>x.classList.toggle("on",x===b));reset();};
+      $("#hStmt").onclick=()=>{if(!list.length)return toast("Nothing to export");
+        const csv="Date,Description,Category,Currency,Amount,Status\n"+list.map(t=>[t.date,t.name,t.cat,t.cur,t.amt.toFixed(2),t.status].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")).join("\n")+"\n\"Sample data, demo app\"\n";
+        const per=$("#hp").value==="all"?"all":$("#hp").value;const name=`stromex-demo-statement-${per}.csv`;
+        if(native){try{window.Native.shareText(name,csv);}catch(e){toast("Sharing not available");}return;}
+        const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Statement downloaded");};}},
   tx:{title:"Transaction details",render:id=>{const t=state.txs.find(x=>x.id===id);if(!t)return '<div class="empty">Not found</div>';return `
     <div class="panel center" style="padding:22px"><span class="ico" style="width:52px;height:52px;border-radius:50%;background:#EEF0F4;display:grid;place-items:center;margin:0 auto;font-weight:700;color:#536089">${esc(t.ico)}</span>
       <b style="display:block;margin-top:10px">${esc(t.name)}</b><h1 style="font-size:28px;margin-top:4px;${t.status==="Reversed"?"text-decoration:line-through;color:#8B93AD":""}">${(t.amt>0?"+":"")+fmt(t.cur,t.amt,true)}</h1></div>
