@@ -322,6 +322,7 @@ input,select{font:inherit}
 <div class="toastmsg" id="toast"></div>
 </div>
 
+<script src="js/api.js"></script>
 <script>
 (function(){
 "use strict";
@@ -329,41 +330,36 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const native = typeof window.Native !== "undefined";
 if(native) document.body.classList.add("native");
 
-/* ---------- Demo data (all simulated) ---------- */
-const RATES = {USD:1, NGN:1500, EUR:0.92, GBP:0.79}; // demo rates per 1 USD
+/* ---------- App state (data is loaded from WalletApi, see js/api.js) ---------- */
+let RATES = {}; // filled from WalletApi.getRates()
 const SYM = {USD:"$", NGN:"₦", EUR:"€", GBP:"£"};
 const NAMES = {USD:"US Dollars", NGN:"Nigerian Naira", EUR:"Euro", GBP:"British Pound"};
 const state = {
   hidden:false,
-  balances:{USD:12480, NGN:1872075},
-  profile:{first:"Ibrahim", last:"Ahmad", email:"demo.user@example.com", phone:"+234 800 000 0000", country:"Nigeria"},
+  balances:{},
+  accounts:{},
+  profile:{},
   cardFrozen:false,
   kyc:{status:'none',data:{}},
   settings:{notif:true, biometric:true, dark:false},
-  txs:[
-    {id:1,name:"Google One",cat:"Card payment",cur:"USD",amt:-2.73,date:"2026-12-04 09:12",status:"Reversed",ico:"G"},
-    {id:2,name:"Received from Demo Client",cat:"Transfer in",cur:"USD",amt:850,date:"2026-12-03 14:40",status:"Completed",ico:"DC"},
-    {id:3,name:"Netflix",cat:"Card payment",cur:"USD",amt:-15.49,date:"2026-12-02 20:05",status:"Completed",ico:"N"},
-    {id:4,name:"Converted USD → NGN",cat:"Conversion",cur:"NGN",amt:150000,date:"2026-12-01 11:22",status:"Completed",ico:"⇄"},
-    {id:5,name:"Spotify",cat:"Card payment",cur:"USD",amt:-10.99,date:"2026-11-29 08:00",status:"Completed",ico:"S"},
-    {id:6,name:"Sent to A. Bello",cat:"Transfer out",cur:"NGN",amt:-45000,date:"2026-11-27 16:31",status:"Completed",ico:"AB"},
-    {id:7,name:"Funding (bank transfer)",cat:"Deposit",cur:"USD",amt:500,date:"2026-11-25 10:10",status:"Completed",ico:"+"},
-    {id:8,name:"Apple Services",cat:"Card payment",cur:"USD",amt:-4.99,date:"2026-11-22 07:45",status:"Completed",ico:"A"}
-  ],
-  notifs:[
-    {t:"Welcome to the demo",d:"Everything in this app uses sample data.",time:"Now"},
-    {t:"Card payment",d:"Netflix · $15.49 (simulated)",time:"2d"},
-    {t:"Conversion complete",d:"$100 → ₦150,000 at demo rate",time:"4d"},
-    {t:"Refer & earn",d:"Invite friends to try the demo.",time:"1w"}
-  ]
+  txs:[],
+  notifs:[]
 };
-try{const sb=JSON.parse(localStorage.getItem("testBalances")||"null");if(sb&&sb.USD>=0&&sb.NGN>=0)state.balances={USD:+sb.USD,NGN:+sb.NGN};}catch(e){}
 try{const k=JSON.parse(localStorage.getItem("kyc")||"null");if(k&&k.status)state.kyc=k;}catch(e){}
 const saveKyc=()=>{try{localStorage.setItem("kyc",JSON.stringify(state.kyc))}catch(e){}};
 const KYC_TXT={none:["!","Verify your identity","Complete KYC to unlock sending and higher limits"],pending:["…","Verification under review","Usually 1–2 business days. Tap to view status"],fix:["!","Action needed on your verification","A document needs to be re-submitted"],approved:["✓","",""]};
+let DEFAULT_BAL={};
+const ready=Promise.all([WalletApi.getProfile(),WalletApi.getAccounts(),WalletApi.getTransactions(),WalletApi.getNotifications(),WalletApi.getRates()])
+  .then(([pr,accts,txs,nts,rt])=>{
+    state.profile={first:pr.first_name,last:pr.last_name,email:pr.email,phone:pr.phone,country:pr.country};
+    accts.forEach(ac=>{state.accounts[ac.currency]=ac;state.balances[ac.currency]=ac.available_balance;});
+    DEFAULT_BAL=Object.assign({},state.balances);
+    try{const sb=JSON.parse(localStorage.getItem("testBalances")||"null");if(sb&&sb.USD>=0&&sb.NGN>=0){state.balances.USD=+sb.USD;state.balances.NGN=+sb.NGN;}}catch(e){}
+    state.txs=txs.map(t=>({id:t.id,name:t.description,cat:t.category,cur:t.currency,amt:t.amount,date:t.posted_at,status:t.status,ico:t.icon}));
+    state.notifs=nts.map(n=>({t:n.title,d:n.body,time:n.age}));
+    RATES=rt.rates;
+  });
 const saveBal=()=>{try{localStorage.setItem("testBalances",JSON.stringify(state.balances))}catch(e){}};
-const randDigits=n=>{let s=String(1+Math.floor(Math.random()*9));while(s.length<n)s+=Math.floor(Math.random()*10);return s;};
-const ACCT=(()=>{try{const a=JSON.parse(localStorage.getItem("acctNums")||"null");if(a&&/^\d{12}$/.test(a.USD)&&/^\d{10}$/.test(a.NGN))return a;}catch(e){}const a={USD:randDigits(12),NGN:randDigits(10)};try{localStorage.setItem("acctNums",JSON.stringify(a))}catch(e){}return a;})();
 const fmt=(cur,v,dec)=>{const n=Math.abs(v);const s=n.toLocaleString("en-US",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});return (v<0?"-":"")+SYM[cur]+s;};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1800);};
@@ -380,8 +376,8 @@ function unlock(){
   $("#lkSub").textContent="Scanning…";
   lk.classList.add("run");
   setTimeout(()=>{lk.classList.add("done");$("#lkSub").textContent="Unlocked";vib(40);},1100);
-  setTimeout(()=>{showHome();lk.classList.add("out");},1550);
-  setTimeout(()=>{lk.style.display="none"},1950);
+  setTimeout(()=>{ready.then(()=>{showHome();lk.classList.add("out");setTimeout(()=>{lk.style.display="none"},400);})
+    .catch(()=>{$("#lkSub").textContent="Couldn't load your accounts. Tap to retry.";lk.onclick=()=>location.reload();});},1550);
 }
 $("#lock").addEventListener("click",unlock);
 setTimeout(unlock,350); // auto-start: total ≈ 1.6s
@@ -432,7 +428,7 @@ const mask="••••••";
 function totalUSD(){return state.balances.USD+state.balances.NGN/RATES.NGN;}
 function renderKycBar(){const k=state.kyc.status,b=$("#kycBar");if(k==="approved"){b.style.display="none";return;}b.style.display="flex";b.className="kyc "+(k==="none"?"":k);const t=KYC_TXT[k];b.innerHTML=`<span class="dot">${t[0]}</span><span style="flex:1"><b>${t[1]}</b><small>${t[2]}</small></span><span style="color:#8a93ae">›</span>`;}
 function renderHome(){
-  renderKycBar();$("#usdLast4").textContent="••••"+ACCT.USD.slice(-4);
+  renderKycBar();$("#usdLast4").textContent="••••"+((state.accounts.USD||{}).account_number||"").slice(-4);
   $("#totalBal").textContent=state.hidden?"$"+mask:fmt("USD",Math.round(totalUSD()));
   $$(".money").forEach(el=>{const c=el.dataset.cur;el.textContent=state.hidden?SYM[c]+mask:fmt(c,state.balances[c]);});
   $("#eyeSlash").style.display=state.hidden?"none":"";
@@ -495,8 +491,10 @@ const SCREENS={
     <div id="accBody"></div>`,
     bind:a=>{
       const name=(state.profile.first+" "+state.profile.last).trim();
-      const F=a==="USD"?[["Account holder",name],["Account number",ACCT.USD],["Account type","Checking"],["Ach routing","000000000"],["Bank name","Demo Bank N.A."],["Wire routing","000000000"],["Bank address","100 Example Ave, Sample City, ST 00000"]]
-        :[["Account name",name],["Account number",ACCT.NGN],["Account type","Savings"],["Bank name","Demo Microfinance Bank"],["Bank address","1 Sample Road, Lagos"]];
+      const ac=state.accounts[a]||{bank:{}};
+      const F=[[a==="USD"?"Account holder":"Account name",name],["Account number",ac.account_number],["Account type",ac.account_type]]
+        .concat(ac.routing?[["Ach routing",ac.routing.ach],["Bank name",ac.bank.name],["Wire routing",ac.routing.wire]]:[["Bank name",ac.bank.name]])
+        .concat([["Bank address",ac.bank.address]]).filter(r=>r[1]);
       let open=false,tab="det";
       const copyIco=`<svg viewBox="0 0 24 24" width="22" height="22"><rect x="8" y="3" width="13" height="13" rx="3.5" fill="#C3CADB"/><rect x="3" y="8" width="13" height="13" rx="3.5" fill="#7F8BAA" stroke="#fff" stroke-width="1.5"/></svg>`;
       const copy=(txt,label)=>{clip(txt);toast(label+" copied");};
@@ -606,7 +604,7 @@ const SCREENS={
       const parse=(id)=>{const raw=$("#"+id).value.replace(/[,\s]/g,"");const v=Number(raw);const bad=raw===""||!isFinite(v)||v<0||v>1e12;$("#"+id+"Err").textContent=bad?"Enter a number from 0 to 1,000,000,000,000":"";$("#"+id).classList.toggle("bad",bad);return bad?null:Math.round(v*100)/100;};
       $("#tbSave").onclick=()=>{const u=parse("tbUSD"),n=parse("tbNGN");if(u===null||n===null)return;state.balances.USD=u;state.balances.NGN=n;saveBal();renderHome();toast("Test balances saved");};
       $("#kycSim").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;state.kyc.status=b.dataset.k;saveKyc();$$("#kycSim .chip").forEach(x=>x.classList.toggle("on",x===b));toast("KYC status: "+b.textContent);};
-      $("#tbReset").onclick=()=>{state.balances={USD:12480,NGN:1872075};try{localStorage.removeItem("testBalances")}catch(e){};$("#tbUSD").value=12480;$("#tbNGN").value=1872075;renderHome();toast("Balances reset");};}},
+      $("#tbReset").onclick=()=>{state.balances=Object.assign({},DEFAULT_BAL);try{localStorage.removeItem("testBalances")}catch(e){};$("#tbUSD").value=DEFAULT_BAL.USD;$("#tbNGN").value=DEFAULT_BAL.NGN;renderHome();toast("Balances reset");};}},
   kyc:{title:"Identity verification",render:()=>{const k=state.kyc.status;
     if(k==="pending"||k==="approved")return `
       ${k==="approved"?okIcon:`<div class="bigok" style="background:#FFF4DA;color:#C98A00"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>`}
