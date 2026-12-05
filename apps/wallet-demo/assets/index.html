@@ -278,7 +278,7 @@ input,select{font:inherit}
       <button class="ccard" data-acct="USD">
         <div class="ctop"><span class="flag"><svg viewBox="0 0 20 20" width="27" height="27"><use href="#flagUS"/></svg></span><div><div class="nm">US Dollars</div><div class="cd">USD</div></div></div>
         <div class="amt money" data-cur="USD">$12,480</div>
-        <div class="acc"><svg viewBox="0 0 16 16" fill="none" stroke="#7584AA" stroke-width="1.2"><path d="M2 6l6-3.5L14 6zM3 7v5M6 7v5M10 7v5M13 7v5M1.5 13.5h13"/></svg>••••0000</div>
+        <div class="acc"><svg viewBox="0 0 16 16" fill="none" stroke="#7584AA" stroke-width="1.2"><path d="M2 6l6-3.5L14 6zM3 7v5M6 7v5M10 7v5M13 7v5M1.5 13.5h13"/></svg><span id="usdLast4">••••0000</span></div>
       </button>
       <button class="ccard" data-acct="NGN">
         <div class="ctop"><span class="flag"><svg viewBox="0 0 20 20" width="27" height="27"><rect width="20" height="20" fill="#fff"/><rect width="6.7" height="20" fill="#008751"/><rect x="13.3" width="6.7" height="20" fill="#008751"/></svg></span><div><div class="nm">Nigerian Naira</div><div class="cd">NGN</div></div></div>
@@ -362,6 +362,8 @@ try{const k=JSON.parse(localStorage.getItem("kyc")||"null");if(k&&k.status)state
 const saveKyc=()=>{try{localStorage.setItem("kyc",JSON.stringify(state.kyc))}catch(e){}};
 const KYC_TXT={none:["!","Verify your identity","Complete KYC to unlock sending and higher limits"],pending:["…","Verification under review","Usually 1–2 business days. Tap to view status"],fix:["!","Action needed on your verification","A document needs to be re-submitted"],approved:["✓","",""]};
 const saveBal=()=>{try{localStorage.setItem("testBalances",JSON.stringify(state.balances))}catch(e){}};
+const randDigits=n=>{let s=String(1+Math.floor(Math.random()*9));while(s.length<n)s+=Math.floor(Math.random()*10);return s;};
+const ACCT=(()=>{try{const a=JSON.parse(localStorage.getItem("acctNums")||"null");if(a&&/^\d{12}$/.test(a.USD)&&/^\d{10}$/.test(a.NGN))return a;}catch(e){}const a={USD:randDigits(12),NGN:randDigits(10)};try{localStorage.setItem("acctNums",JSON.stringify(a))}catch(e){}return a;})();
 const fmt=(cur,v,dec)=>{const n=Math.abs(v);const s=n.toLocaleString("en-US",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});return (v<0?"-":"")+SYM[cur]+s;};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1800);};
@@ -430,7 +432,7 @@ const mask="••••••";
 function totalUSD(){return state.balances.USD+state.balances.NGN/RATES.NGN;}
 function renderKycBar(){const k=state.kyc.status,b=$("#kycBar");if(k==="approved"){b.style.display="none";return;}b.style.display="flex";b.className="kyc "+(k==="none"?"":k);const t=KYC_TXT[k];b.innerHTML=`<span class="dot">${t[0]}</span><span style="flex:1"><b>${t[1]}</b><small>${t[2]}</small></span><span style="color:#8a93ae">›</span>`;}
 function renderHome(){
-  renderKycBar();
+  renderKycBar();$("#usdLast4").textContent="••••"+ACCT.USD.slice(-4);
   $("#totalBal").textContent=state.hidden?"$"+mask:fmt("USD",Math.round(totalUSD()));
   $$(".money").forEach(el=>{const c=el.dataset.cur;el.textContent=state.hidden?SYM[c]+mask:fmt(c,state.balances[c]);});
   $("#eyeSlash").style.display=state.hidden?"none":"";
@@ -493,8 +495,8 @@ const SCREENS={
     <div id="accBody"></div>`,
     bind:a=>{
       const name=(state.profile.first+" "+state.profile.last).trim();
-      const F=a==="USD"?[["Account holder",name],["Account number","000000000000"],["Account type","Checking"],["Ach routing","000000000"],["Bank name","Demo Bank N.A."],["Wire routing","000000000"],["Bank address","100 Example Ave, Sample City, ST 00000"]]
-        :[["Account name",name],["Account number","0000000000"],["Account type","Savings"],["Bank name","Demo Microfinance Bank"],["Bank address","1 Sample Road, Lagos"]];
+      const F=a==="USD"?[["Account holder",name],["Account number",ACCT.USD],["Account type","Checking"],["Ach routing","000000000"],["Bank name","Demo Bank N.A."],["Wire routing","000000000"],["Bank address","100 Example Ave, Sample City, ST 00000"]]
+        :[["Account name",name],["Account number",ACCT.NGN],["Account type","Savings"],["Bank name","Demo Microfinance Bank"],["Bank address","1 Sample Road, Lagos"]];
       let open=false,tab="det";
       const copyIco=`<svg viewBox="0 0 24 24" width="22" height="22"><rect x="8" y="3" width="13" height="13" rx="3.5" fill="#C3CADB"/><rect x="3" y="8" width="13" height="13" rx="3.5" fill="#7F8BAA" stroke="#fff" stroke-width="1.5"/></svg>`;
       const copy=(txt,label)=>{clip(txt);toast(label+" copied");};
