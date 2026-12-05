@@ -336,6 +336,8 @@ const state = {
     {t:"Refer & earn",d:"Invite friends to try the demo.",time:"1w"}
   ]
 };
+try{const sb=JSON.parse(localStorage.getItem("testBalances")||"null");if(sb&&sb.USD>=0&&sb.NGN>=0)state.balances={USD:+sb.USD,NGN:+sb.NGN};}catch(e){}
+const saveBal=()=>{try{localStorage.setItem("testBalances",JSON.stringify(state.balances))}catch(e){}};
 const fmt=(cur,v,dec)=>{const n=Math.abs(v);const s=n.toLocaleString("en-US",{minimumFractionDigits:dec?2:0,maximumFractionDigits:dec?2:0});return (v<0?"-":"")+SYM[cur]+s;};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1800);};
@@ -490,7 +492,7 @@ const SCREENS={
       set("eAmt",0,!(amt>0)?"Enter an amount greater than 0":(amt>state.balances[cur]?"Amount exceeds demo balance":""));
       if(!ok)return;
       sheet(`<h3>Review transfer</h3><div class="row"><span>To</span><b>${esc(name)}</b></div><div class="row"><span>Account</span><b>${esc(acct)} · ${esc(bank)}</b></div><div class="row"><span>Amount</span><b>${fmt(cur,amt,true)}</b></div><div class="row"><span>Fee (demo)</span><b>${fmt(cur,0,true)}</b></div><button class="btn" id="sdConfirm">Confirm (simulated)</button><button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
-      $("#sdConfirm").onclick=()=>{state.balances[cur]-=amt;state.txs.unshift({id:Date.now(),name:"Sent to "+name,cat:"Transfer out (simulated)",cur,amt:-amt,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()});
+      $("#sdConfirm").onclick=()=>{state.balances[cur]-=amt;saveBal();state.txs.unshift({id:Date.now(),name:"Sent to "+name,cat:"Transfer out (simulated)",cur,amt:-amt,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()});
         sheet(`${okIcon}<h3 class="center">Simulated transfer complete</h3><p class="center" style="font-size:13px;color:#6f7aa0;margin:6px 0 10px">${fmt(cur,amt,true)} to ${esc(name)}.<br>This is a demo — no money was sent.</p><button class="btn" onclick="closeSheet();window.appHome()">Back to home</button>`);vib(30);};
     };}},
   convert:{title:"Convert",render:a=>`
@@ -505,7 +507,7 @@ const SCREENS={
         if(f===t)return $("#cvErr").textContent="Choose two different currencies";
         if(!(v>0))return $("#cvErr").textContent="Enter an amount";
         if(state.balances[f]===undefined||v>state.balances[f])return $("#cvErr").textContent="Insufficient demo balance in "+f;
-        state.balances[f]-=v;state.balances[t]=(state.balances[t]||0)+o;
+        state.balances[f]-=v;state.balances[t]=(state.balances[t]||0)+o;saveBal();
         if(!SCREENS.__seen){}
         state.txs.unshift({id:Date.now(),name:`Converted ${f} → ${t}`,cat:"Conversion (simulated)",cur:t,amt:o,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:"⇄"});
         sheet(`${okIcon}<h3 class="center">Conversion simulated</h3><p class="center" style="font-size:13px;color:#6f7aa0;margin:6px 0 10px">${fmt(f,v,true)} → ${fmt(t,o,true)}</p><button class="btn" onclick="closeSheet();window.appHome()">Done</button>`);};}},
@@ -544,10 +546,17 @@ const SCREENS={
     bind:()=>{$("#lockNow").onclick=()=>location.reload();}},
   settings:{title:"Settings",render:()=>`
     <div class="panel" style="padding:4px 12px">${[["notif","Push notifications"],["biometric","Unlock animation on launch"],["dark","Dark mode (coming soon)"]].map(([k,l])=>`<div class="row"><b style="text-align:left;font-weight:500">${l}</b><button class="toggle ${state.settings[k]?"on":""}" data-k="${k}" aria-label="${l}"></button></div>`).join("")}</div>
+    <div class="panel"><b style="font-size:14px">Test balances</b><p style="font-size:12px;color:#7a86a8;margin-top:4px">For reviewers. Values are stored on this device only. The demo labels stay visible.</p>
+      <label class="lbl">USD balance</label><input class="field" id="tbUSD" inputmode="decimal" value="${state.balances.USD}"><div class="err" id="tbUSDErr"></div>
+      <label class="lbl">NGN balance</label><input class="field" id="tbNGN" inputmode="decimal" value="${state.balances.NGN}"><div class="err" id="tbNGNErr"></div>
+      <button class="btn" id="tbSave">Save balances</button><button class="btn ghost" id="tbReset">Reset to defaults</button></div>
     <div class="panel" style="padding:4px 12px"><button class="opt" id="chgPin"><i>#</i><div><b>Change PIN</b><small>Demo only</small></div>${chev}</button><button class="opt" id="lang"><i>A</i><div><b>Language</b><small>English</small></div>${chev}</button></div>`,
     bind:()=>{$$("#subBody .toggle").forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(k==="dark")return toast("Coming soon");state.settings[k]=!state.settings[k];t.classList.toggle("on");});
       $("#chgPin").onclick=()=>{sheet(`<h3>Change PIN</h3><label class="lbl">New PIN</label><input class="field" id="pin1" type="password" inputmode="numeric" maxlength="4"><label class="lbl">Confirm PIN</label><input class="field" id="pin2" type="password" inputmode="numeric" maxlength="4"><div class="err" id="pinErr"></div><button class="btn" id="pinSave">Save</button>`);$("#pinSave").onclick=()=>{const a=$("#pin1").value,b=$("#pin2").value;if(!/^\d{4}$/.test(a))return $("#pinErr").textContent="PIN must be 4 digits";if(a!==b)return $("#pinErr").textContent="PINs do not match";closeSheet();toast("PIN updated (demo)");};};
-      $("#lang").onclick=()=>toast("Only English in this demo");}},
+      $("#lang").onclick=()=>toast("Only English in this demo");
+      const parse=(id)=>{const raw=$("#"+id).value.replace(/[,\s]/g,"");const v=Number(raw);const bad=raw===""||!isFinite(v)||v<0||v>1e12;$("#"+id+"Err").textContent=bad?"Enter a number from 0 to 1,000,000,000,000":"";$("#"+id).classList.toggle("bad",bad);return bad?null:Math.round(v*100)/100;};
+      $("#tbSave").onclick=()=>{const u=parse("tbUSD"),n=parse("tbNGN");if(u===null||n===null)return;state.balances.USD=u;state.balances.NGN=n;saveBal();renderHome();toast("Test balances saved");};
+      $("#tbReset").onclick=()=>{state.balances={USD:12480,NGN:1872075};try{localStorage.removeItem("testBalances")}catch(e){};$("#tbUSD").value=12480;$("#tbNGN").value=1872075;renderHome();toast("Balances reset");};}},
   help:{title:"Help & support",render:()=>`
     ${[["How do I add money?","Tap Add money on Home, pick a currency and a funding method. In this demo nothing is actually funded."],["How long do transfers take?","In a live product this depends on the corridor. Here transfers are simulated instantly."],["Are exchange rates live?","No. The demo uses fixed sample rates."],["Is my data stored?","Changes live only in memory and reset when the app restarts."]].map(([q,a])=>`<details class="panel"><summary style="font-weight:600;font-size:14px;cursor:pointer">${q}</summary><p style="font-size:13px;color:#6f7aa0;margin-top:8px;line-height:1.5">${a}</p></details>`).join("")}
     <div class="panel"><b>Contact support</b><textarea class="field" id="hMsg" style="height:90px;padding:10px;margin-top:10px" placeholder="Describe your issue"></textarea><div class="err" id="hErr"></div><button class="btn" id="hSend">Send message</button></div>`,
