@@ -35,7 +35,7 @@
 
   const MockAdapter = {
     profile() {
-      return { first_name: "Ibrahim", last_name: "Ahmad", email: "demo.user@example.com", phone: "+234 800 000 0000", country: "Nigeria" };
+      return { first_name: "Ibrahim", last_name: "Ahmad", email: "ibrahim.ahmad@example.com", phone: "+234 800 000 0000", country: "Nigeria" };
     },
     accounts() {
       const n = mockAccountNumbers();
