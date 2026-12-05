@@ -67,7 +67,7 @@ input,select{font:inherit}
 .chatbtn svg{width:19px;height:19px}
 .earn{margin-left:6px;height:38px;padding:0 16px 0 12px;border-radius:19px;background:linear-gradient(90deg,#2A6CF6 0%,#5B3BF3 70%,#7C2FF0 100%);color:#fff;font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px;box-shadow:0 3px 10px rgba(70,60,240,.25)}
 .earn svg{width:13px;height:17px}
-.notice{margin:12px 12px 0;border:1.5px solid #E5252A;background:#F8DCDF;border-radius:7px;display:flex;align-items:center;gap:14px;padding:11px 16px 11px 14px}
+.notice{width:calc(100% - 24px);text-align:left;margin:12px 12px 0;border:1.5px solid #E5252A;background:#F8DCDF;border-radius:7px;display:flex;align-items:center;gap:14px;padding:11px 16px 11px 14px}
 .notice svg{flex:0 0 33px;width:33px;height:29px}
 .notice p{color:var(--red);font-size:15.2px;font-weight:600;line-height:1.3}
 .pill{margin:14px auto 0;height:32px;padding:0 12px 0 8px;border-radius:16px;border:1px solid #E3E5EC;background:rgba(255,255,255,.55);display:flex;align-items:center;gap:6px;font-size:12.4px;letter-spacing:.5px;color:#6F7FA6;font-weight:500}
@@ -438,7 +438,9 @@ document.addEventListener("click",e=>{
 /* ---------- Home rendering ---------- */
 const mask="••••••";
 function totalUSD(){return state.balances.USD+state.balances.NGN/RATES.NGN;}
-function renderKycBar(){const k=state.kyc.status,b=$("#kycBar");if(k==="approved"){b.style.display="none";return;}b.style.display="flex";b.className="kyc "+(k==="none"?"":k==="restricted"?"fix":k);const t=KYC_TXT[k];b.innerHTML=`<span class="dot">${t[0]}</span><span style="flex:1"><b>${t[1]}</b><small>${t[2]}</small></span><span style="color:#8a93ae">›</span>`;}
+function renderKycBar(){const k=state.kyc.status,b=$("#kycBar");if(k==="approved"){b.style.display="none";return;}b.style.display="flex";
+  if(k==="restricted"){b.className="notice";b.innerHTML=`<svg viewBox="0 0 34 30"><path d="M17 1.5L33 28.5H1z" fill="#E5141B" stroke="#E5141B" stroke-width="2" stroke-linejoin="round"/><rect x="15.4" y="10" width="3.2" height="10" rx="1.4" fill="#fff"/><circle cx="17" cy="24" r="1.9" fill="#fff"/></svg><p>Account is limited until identity verification is complete.</p>`;return;}
+  b.className="kyc "+(k==="none"?"":k);const t=KYC_TXT[k];b.innerHTML=`<span class="dot">${t[0]}</span><span style="flex:1"><b>${t[1]}</b><small>${t[2]}</small></span><span style="color:#8a93ae">›</span>`;}
 function renderHome(){
   renderKycBar();$("#usdLast4").textContent="••••"+((state.accounts.USD||{}).account_number||"").slice(-4);
   $("#totalBal").textContent=state.hidden?"$"+mask:fmt("USD",Math.round(totalUSD()));
