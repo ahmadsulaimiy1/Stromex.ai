@@ -77,7 +77,8 @@ input,select{font:inherit}
 .bal{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px}
 .bal h1{font-size:31px;font-weight:800;letter-spacing:-.3px}
 .eye{width:24px;height:24px;color:#2F6BF6}
-.demo-tag{display:block;text-align:center;font-size:10px;color:#8D97B5;letter-spacing:.6px;margin-top:2px}
+.demo-tag{display:flex;align-items:center;justify-content:center;gap:5px;width:max-content;margin:4px auto 0;font-size:10.5px;color:#7A86A8;letter-spacing:.4px;font-weight:500}
+.demo-tag i{width:6px;height:6px;border-radius:50%;background:#F0A500}
 .actions{display:flex;justify-content:center;gap:24px;margin-top:22px}
 .act{display:flex;flex-direction:column;align-items:center;gap:9px;width:82px}
 .act i{width:50px;height:50px;border-radius:50%;background:#fff;border:1px solid #DCDFE7;display:grid;place-items:center;box-shadow:0 1px 2px rgba(20,30,60,.05)}
@@ -114,6 +115,7 @@ input,select{font:inherit}
 .tx .mid{flex:1;min-width:0}
 .tx .mid b{display:block;font-size:15px;font-weight:500;color:#141824}
 .tx .mid small{display:block;font-size:11px;color:#8590AE;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx .amw{display:flex;flex-direction:column;align-items:flex-end}.tx .rb{font-size:10.5px;color:#9AA3BD;margin-top:2px;white-space:nowrap}
 .tx .am{font-size:14px;font-weight:500;color:#202638}
 .tx .am.neg{color:#8B93AD;text-decoration:line-through}
 .tx .am.pos{color:#13955A}
@@ -257,10 +259,6 @@ input,select{font:inherit}
       <button class="earn" data-go="earn"><svg viewBox="0 0 12 18"><path d="M7.5 0L0 10.5h5L3.8 18 12 6.8H6.9z" fill="#fff" opacity=".9"/></svg>Earn $5</button>
     </div>
 
-    <div class="notice" role="status">
-      <svg viewBox="0 0 34 30"><path d="M17 1.5L33 28.5H1z" fill="#E5141B" stroke="#E5141B" stroke-width="2" stroke-linejoin="round"/><rect x="15.4" y="10" width="3.2" height="10" rx="1.4" fill="#fff"/><circle cx="17" cy="24" r="1.9" fill="#fff"/></svg>
-      <p>Demo mode: sample data only. No real funds or accounts.</p>
-    </div>
     <button class="kyc" id="kycBar" data-go="kyc"></button>
 
     <button class="pill" id="balPill" style="display:flex">
@@ -277,7 +275,7 @@ input,select{font:inherit}
         <svg id="eyeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10.5"/><path d="M5.8 12s2.3-3.6 6.2-3.6 6.2 3.6 6.2 3.6-2.3 3.6-6.2 3.6S5.8 12 5.8 12z"/><circle cx="12" cy="12" r="1.7"/><path id="eyeSlash" d="M7 17L17 7" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <span class="demo-tag">DEMO BALANCE</span>
+    <span class="demo-tag"><i></i>Test environment</span>
 
     <div class="actions">
       <button class="act" data-go="add"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></i><b>Add money</b></button>
@@ -358,7 +356,7 @@ const state = {
 };
 try{const k=JSON.parse(localStorage.getItem("kyc")||"null");if(k&&k.status)state.kyc=k;}catch(e){}
 const saveKyc=()=>{try{localStorage.setItem("kyc",JSON.stringify(state.kyc))}catch(e){}};
-const KYC_TXT={none:["!","Verify your identity","Complete KYC to unlock sending and higher limits"],pending:["…","Verification under review","Usually 1–2 business days. Tap to view status"],fix:["!","Action needed on your verification","A document needs to be re-submitted"],approved:["✓","",""]};
+const KYC_TXT={none:["!","Verify your identity","Complete KYC to unlock sending and higher limits"],pending:["…","Verification under review","Usually 1–2 business days. Tap to view status"],fix:["!","Action needed on your verification","A document needs to be re-submitted"],restricted:["!","Account limited","Sending and conversions are paused until verification is complete"],approved:["✓","",""]};
 let DEFAULT_BAL={};
 const ready=Promise.all([WalletApi.getProfile(),WalletApi.getAccounts(),WalletApi.getTransactions(),WalletApi.getNotifications(),WalletApi.getRates()])
   .then(([pr,accts,txs,nts,rt])=>{
@@ -440,7 +438,7 @@ document.addEventListener("click",e=>{
 /* ---------- Home rendering ---------- */
 const mask="••••••";
 function totalUSD(){return state.balances.USD+state.balances.NGN/RATES.NGN;}
-function renderKycBar(){const k=state.kyc.status,b=$("#kycBar");if(k==="approved"){b.style.display="none";return;}b.style.display="flex";b.className="kyc "+(k==="none"?"":k);const t=KYC_TXT[k];b.innerHTML=`<span class="dot">${t[0]}</span><span style="flex:1"><b>${t[1]}</b><small>${t[2]}</small></span><span style="color:#8a93ae">›</span>`;}
+function renderKycBar(){const k=state.kyc.status,b=$("#kycBar");if(k==="approved"){b.style.display="none";return;}b.style.display="flex";b.className="kyc "+(k==="none"?"":k==="restricted"?"fix":k);const t=KYC_TXT[k];b.innerHTML=`<span class="dot">${t[0]}</span><span style="flex:1"><b>${t[1]}</b><small>${t[2]}</small></span><span style="color:#8a93ae">›</span>`;}
 function renderHome(){
   renderKycBar();$("#usdLast4").textContent="••••"+((state.accounts.USD||{}).account_number||"").slice(-4);
   $("#totalBal").textContent=state.hidden?"$"+mask:fmt("USD",Math.round(totalUSD()));
@@ -448,14 +446,19 @@ function renderHome(){
   $("#eyeSlash").style.display=state.hidden?"none":"";
   $("#recentList").innerHTML=state.txs.slice(0,3).map(txRow).join("");
 }
-function txRow(t){
+const acctStatus=()=>({approved:"Active",restricted:"Limited: verification required",pending:"Active (verification in review)",fix:"Active (verification needs attention)",none:"Active (unverified)"})[state.kyc.status]||"Active";
+const txRef=t=>"STX"+String(t.id).slice(-8).padStart(8,"0");
+function runBal(){const out={},run=Object.assign({},state.balances);
+  state.txs.forEach(t=>{if(run[t.cur]===undefined)return;out[t.id]=run[t.cur];if(t.status!=="Reversed")run[t.cur]=Math.round((run[t.cur]-t.amt)*100)/100;});return out;}
+function txRow(t,bal){
   const cls=t.status==="Reversed"?"neg":(t.amt>0?"pos":"");
   const amt=state.hidden?SYM[t.cur]+"•••":(t.amt>0?"+":"")+fmt(t.cur,t.amt,true);
-  return `<button class="tx" data-tx="${t.id}"><span class="ico">${esc(t.ico)}</span><span class="mid"><b>${esc(t.name)}</b><small>${esc(t.cat)} · ${esc(t.date)}</small></span><span class="am ${cls}">${amt}</span></button>`;
+  const rb=bal&&bal[t.id]!==undefined?`<small class="rb">${state.hidden?"":"Bal "+fmt(t.cur,bal[t.id],true)}</small>`:"";
+  return `<button class="tx" data-tx="${t.id}"><span class="ico">${esc(t.ico)}</span><span class="mid"><b>${esc(t.name)}</b><small>${esc(t.cat)} · ${esc(t.date)}</small></span><span class="amw"><span class="am ${cls}">${amt}</span>${rb}</span></button>`;
 }
 $("#eyeBtn").addEventListener("click",()=>{state.hidden=!state.hidden;renderHome();});
 $("#balPill").addEventListener("click",()=>{
-  sheet(`<h3 style="margin-bottom:10px">Balances (demo)</h3>`+Object.keys(state.balances).map(c=>`<div class="row"><span>${NAMES[c]}</span><b>${fmt(c,state.balances[c])}</b></div>`).join("")+`<div class="row"><span>Total in USD</span><b>${fmt("USD",totalUSD(),true)}</b></div><p style="font-size:11px;color:#8a93ae;margin-top:8px">Demo rate: $1 = ₦${RATES.NGN}</p><button class="btn ghost" onclick="closeSheet()">Close</button>`);
+  sheet(`<h3 style="margin-bottom:10px">Balances</h3>`+Object.keys(state.balances).map(c=>`<div class="row"><span>${NAMES[c]}</span><b>${fmt(c,state.balances[c])}</b></div>`).join("")+`<div class="row"><span>Total in USD</span><b>${fmt("USD",totalUSD(),true)}</b></div><p style="font-size:11px;color:#8a93ae;margin-top:8px">Demo rate: $1 = ₦${RATES.NGN}</p><button class="btn ghost" onclick="closeSheet()">Close</button>`);
 });
 
 /* ---------- Sheet ---------- */
@@ -468,7 +471,7 @@ $("#sheetBg").addEventListener("click",e=>{if(e.target.id==="sheetBg")closeSheet
 const curOpts=(sel,list)=>(list||Object.keys(state.balances)).map(c=>`<option value="${c}" ${c===sel?"selected":""}>${c} · ${NAMES[c]}</option>`).join("");
 const chev=`<span class="chev">›</span>`;
 const okIcon=`<div class="bigok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>`;
-const demoNote=`<div class="banner-demo">Simulation only — no real money is moved and no external payment is made.</div>`;
+const demoNote=`<div class="banner-demo">Test environment: no money is moved and no external payment is made.</div>`;
 
 /* ---------- Screens ---------- */
 const SCREENS={
@@ -494,7 +497,7 @@ const SCREENS={
     <div class="vcard" style="height:auto;padding:22px"><b style="font-size:22px">Invite friends, earn $5</b><p style="font-size:13px;opacity:.9;margin-top:6px">Demo referral program — rewards are simulated.</p></div>
     <div class="panel"><label class="lbl" style="margin-top:0">Your referral code</label>
       <div style="display:flex;gap:8px"><input class="field" readonly value="STRMX-IA5" id="refCode"><button class="btn" style="width:100px;margin:0" id="copyRef">Copy</button></div>
-      <div class="row" style="margin-top:10px"><span>Friends invited</span><b id="refCount">2</b></div><div class="row"><span>Rewards (simulated)</span><b id="refEarn">$10</b></div>
+      <div class="row" style="margin-top:10px"><span>Friends invited</span><b id="refCount">2</b></div><div class="row"><span>Rewards earned</span><b id="refEarn">$10</b></div>
       <button class="btn ghost" id="simRef">Simulate a friend joining</button></div>
     <div class="panel"><b>How it works</b><p style="font-size:13px;color:#6f7aa0;margin-top:6px;line-height:1.5">1. Share your code.<br>2. Friend signs up and completes a first transfer.<br>3. You both get $5 (demo).</p></div>`,
     bind:()=>{let n=2;$("#copyRef").onclick=()=>{clip("STRMX-IA5");toast("Code copied");};$("#simRef").onclick=()=>{n++;$("#refCount").textContent=n;$("#refEarn").textContent="$"+n*5;toast("Simulated referral added");};}},
@@ -508,7 +511,7 @@ const SCREENS={
       const ac=state.accounts[a]||{bank:{}};
       const F=[[a==="USD"?"Account holder":"Account name",name],["Account number",ac.account_number],["Account type",ac.account_type]]
         .concat(ac.routing?[["Ach routing",ac.routing.ach],["Bank name",ac.bank.name],["Wire routing",ac.routing.wire]]:[["Bank name",ac.bank.name]])
-        .concat([["Bank address",ac.bank.address]]).filter(r=>r[1]);
+        .concat([["Bank address",ac.bank.address],["Currency",a+" · "+NAMES[a]],["Account status",acctStatus()]]).filter(r=>r[1]);
       let open=false,tab="det";
       const copyIco=`<svg viewBox="0 0 24 24" width="22" height="22"><rect x="8" y="3" width="13" height="13" rx="3.5" fill="#C3CADB"/><rect x="3" y="8" width="13" height="13" rx="3.5" fill="#7F8BAA" stroke="#fff" stroke-width="1.5"/></svg>`;
       const copy=(txt,label)=>{clip(txt);toast(label+" copied");};
@@ -518,10 +521,10 @@ const SCREENS={
         $("#accBody").innerHTML=`<div class="dcard">${rows.map(([k,v],i)=>`<div class="drow"><div><span>${k}</span><b>${esc(v)}</b></div><button class="dcopy" data-i="${i}" aria-label="Copy ${k}">${copyIco}</button></div>`).join("")}
           <button class="dmore" id="accMore">${open?"Show less details":"Show more details"} <svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="transform:rotate(${open?180:0}deg)"><path d="M3 4.5l3 3 3-3"/></svg></button>
           <button class="dshare" id="accShare">Share <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 13.5a7 7 0 0 0 14 0"/></svg></button>
-          <p style="text-align:center;font-size:11px;color:#9AA3BD;margin-top:10px">Sample details for demonstration only</p></div>`;
+          <p style="text-align:center;font-size:11px;color:#9AA3BD;margin-top:10px">Test environment</p></div>`;
         $$("#accBody .dcopy").forEach(b=>b.onclick=()=>{const [k,v]=F[+b.dataset.i];copy(v,k);});
         $("#accMore").onclick=()=>{open=!open;draw();};
-        $("#accShare").onclick=()=>{const txt=F.map(([k,v])=>k+": "+v).join("\n")+"\n(Sample details: demo app)";
+        $("#accShare").onclick=()=>{const txt=F.map(([k,v])=>k+": "+v).join("\n")+"\n(Test environment)";
           if(native){try{window.Native.shareText(NAMES[a]+" account details",txt)}catch(e){copy(txt,"Account details")}}else if(navigator.share)navigator.share({title:NAMES[a]+" account details",text:txt}).catch(()=>{});else copy(txt,"Account details");};};
       $("#accSeg").onclick=e=>{const b=e.target.closest("button");if(!b)return;tab=b.dataset.t;draw();};
       draw();}},
@@ -541,20 +544,20 @@ const SCREENS={
     <label class="lbl">Amount</label><input class="field" id="sdAmt" inputmode="decimal" placeholder="0.00"><div class="err" id="eAmt"></div>
     <button class="btn" id="sdGo">Continue</button>`,
     bind:()=>{$("#sdGo").onclick=()=>{
-      if(state.kyc.status!=="approved"){sheet(`<h3>Verification required</h3><p style="font-size:13px;color:#6f7aa0;margin:8px 0 6px;line-height:1.5">Sending is available once identity verification (KYC) is approved. Current status: <b>${{none:"Not started",pending:"Under review",fix:"Action needed"}[state.kyc.status]}</b>.</p><button class="btn" onclick="closeSheet();window.__open('kyc')">${state.kyc.status==="pending"?"View status":"Continue verification"}</button><button class="btn ghost" onclick="closeSheet()">Not now</button>`);return;}
+      if(state.kyc.status!=="approved"){sheet(`<h3>Verification required</h3><p style="font-size:13px;color:#6f7aa0;margin:8px 0 6px;line-height:1.5">Sending is available once identity verification (KYC) is approved. Current status: <b>${{none:"Not started",pending:"Under review",fix:"Action needed",restricted:"Account limited"}[state.kyc.status]}</b>.</p><button class="btn" onclick="closeSheet();window.__open('kyc')">${state.kyc.status==="pending"?"View status":"Continue verification"}</button><button class="btn ghost" onclick="closeSheet()">Not now</button>`);return;}
       const cur=$("#sdCur").value,name=$("#sdName").value.trim(),acct=$("#sdAcct").value.trim(),bank=$("#sdBank").value,amt=parseFloat($("#sdAmt").value);
       let ok=true;const set=(id,f,msg)=>{$("#"+id).textContent=msg||"";if(msg)ok=false;};
       set("eName",0,name.length<3?"Enter the recipient's full name":"");
       set("eAcct",0,/^\d{10}$/.test(acct)?"":"Account number must be 10 digits");
       set("eBank",0,bank?"":"Select a bank");
-      set("eAmt",0,!(amt>0)?"Enter an amount greater than 0":(amt>state.balances[cur]?"Amount exceeds demo balance":""));
+      set("eAmt",0,!(amt>0)?"Enter an amount greater than 0":(amt>state.balances[cur]?"Amount exceeds available balance":""));
       if(!ok)return;
       sheet(`<h3>Review transfer</h3><div class="row"><span>To</span><b>${esc(name)}</b></div><div class="row"><span>Account</span><b>${esc(acct)} · ${esc(bank)}</b></div><div class="row"><span>Amount</span><b>${fmt(cur,amt,true)}</b></div><div class="row"><span>Fee (demo)</span><b>${fmt(cur,0,true)}</b></div><button class="btn" id="sdConfirm">Confirm (simulated)</button><button class="btn ghost" onclick="closeSheet()">Cancel</button>`);
-      $("#sdConfirm").onclick=()=>{state.balances[cur]-=amt;saveBal();state.txs.unshift({id:Date.now(),name:"Sent to "+name,cat:"Transfer out (simulated)",cur,amt:-amt,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()});
+      $("#sdConfirm").onclick=()=>{state.balances[cur]-=amt;saveBal();state.txs.unshift({id:Date.now(),name:"Sent to "+name,cat:"Transfer out",cur,amt:-amt,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()});
         sheet(`${okIcon}<h3 class="center">Simulated transfer complete</h3><p class="center" style="font-size:13px;color:#6f7aa0;margin:6px 0 10px">${fmt(cur,amt,true)} to ${esc(name)}.<br>This is a demo — no money was sent.</p><button class="btn" onclick="closeSheet();window.appHome()">Back to home</button>`);vib(30);};
     };}},
   convert:{title:"Convert",render:a=>`
-    <div class="banner-demo">Demo exchange rates — not live market data.</div>
+    <div class="banner-demo">Indicative test rates, not live market data.</div>
     <div class="panel"><label class="lbl" style="margin-top:0">From</label><div style="display:flex;gap:8px"><select class="field" style="width:120px" id="cvFrom">${curOpts(a||"USD",Object.keys(RATES))}</select><input class="field" id="cvAmt" inputmode="decimal" placeholder="0.00"></div><div class="err" id="cvErr"></div>
     <label class="lbl">To</label><div style="display:flex;gap:8px"><select class="field" style="width:120px" id="cvTo">${curOpts(a==="NGN"?"USD":"NGN",Object.keys(RATES))}</select><input class="field" id="cvOut" readonly placeholder="0.00"></div>
     <p style="font-size:12px;color:#7a86a8;margin-top:10px" id="cvRate"></p>
@@ -562,12 +565,14 @@ const SCREENS={
     bind:()=>{const calc=()=>{const f=$("#cvFrom").value,t=$("#cvTo").value,v=parseFloat($("#cvAmt").value)||0;const r=RATES[t]/RATES[f];$("#cvRate").textContent=`Demo rate: 1 ${f} = ${r.toLocaleString("en-US",{maximumFractionDigits:6})} ${t}`;$("#cvOut").value=v?(v*r).toLocaleString("en-US",{maximumFractionDigits:2}):"";return [f,t,v,v*r];};
       ["cvFrom","cvTo","cvAmt"].forEach(i=>$("#"+i).addEventListener("input",calc));calc();
       $("#cvGo").onclick=()=>{const [f,t,v,o]=calc();$("#cvErr").textContent="";
+        if(state.kyc.status==="restricted")return $("#cvErr").textContent="Conversions are paused until verification is complete";
         if(f===t)return $("#cvErr").textContent="Choose two different currencies";
         if(!(v>0))return $("#cvErr").textContent="Enter an amount";
-        if(state.balances[f]===undefined||v>state.balances[f])return $("#cvErr").textContent="Insufficient demo balance in "+f;
+        if(state.balances[f]===undefined||v>state.balances[f])return $("#cvErr").textContent="Insufficient balance in "+f;
         state.balances[f]-=v;state.balances[t]=(state.balances[t]||0)+o;saveBal();
         if(!SCREENS.__seen){}
-        state.txs.unshift({id:Date.now(),name:`Converted ${f} → ${t}`,cat:"Conversion (simulated)",cur:t,amt:o,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:"⇄"});
+        const nowS=new Date().toISOString().slice(0,16).replace("T"," ");state.txs.unshift({id:Date.now()+1,name:`Converted ${f} → ${t}`,cat:"Conversion",cur:f,amt:-v,date:nowS,status:"Simulated",ico:"⇄"});
+        state.txs.unshift({id:Date.now(),name:`Converted ${f} → ${t}`,cat:"Conversion",cur:t,amt:o,date:new Date().toISOString().slice(0,16).replace("T"," "),status:"Simulated",ico:"⇄"});
         sheet(`${okIcon}<h3 class="center">Conversion simulated</h3><p class="center" style="font-size:13px;color:#6f7aa0;margin:6px 0 10px">${fmt(f,v,true)} → ${fmt(t,o,true)}</p><button class="btn" onclick="closeSheet();window.appHome()">Done</button>`);};}},
   cards:{title:"Cards",render:()=>`
     <div class="vcard ${state.cardFrozen?"frozen":""}" id="vcard"><div style="display:flex;justify-content:space-between"><b>Stromex · Virtual</b><b>VISA</b></div><div class="chip2"></div><div class="n" id="vnum">•••• •••• •••• 4242</div><div class="h"><span>${esc(state.profile.first.toUpperCase())} ${esc(state.profile.last.toUpperCase())}</span><span>12/29</span></div></div>
@@ -580,7 +585,7 @@ const SCREENS={
     bind:()=>{let shown=false;$("#cShow").onclick=()=>{shown=!shown;$("#vnum").textContent=shown?"4242 4242 4242 4242":"•••• •••• •••• 4242";};
       $("#cFreeze").onclick=()=>{state.cardFrozen=!state.cardFrozen;open("cards",null,true);toast(state.cardFrozen?"Card frozen":"Card unfrozen");};
       $("#cLimit").onclick=()=>{sheet(`<h3>Monthly limit</h3><input class="field" style="margin-top:12px" id="limIn" inputmode="numeric" value="1000"><button class="btn" id="limSave">Save</button>`);$("#limSave").onclick=()=>{const v=parseInt($("#limIn").value,10);if(!(v>0))return toast("Enter a valid limit");closeSheet();$("#limTxt").textContent=fmt("USD",v)+" / month";toast("Limit updated");};};
-      $("#cNew").onclick=()=>toast("New demo card created");}},
+      $("#cNew").onclick=()=>toast("New virtual card created");}},
   history:{title:"History",render:()=>{
     const months=[...new Set(state.txs.map(t=>t.date.slice(0,7)))];
     return `
@@ -598,21 +603,21 @@ const SCREENS={
           <div class="hs-g">${["USD","NGN"].map(c=>`<div><span>${c} in</span><b class="pos">+${v(c,s[c][0])}</b></div><div><span>${c} out</span><b>${v(c,s[c][1])}</b></div>`).join("")}</div>`;};
       const draw=()=>{list=filt();sum();
         if(!list.length){$("#hl").innerHTML='<div class="empty">No matching transactions</div>';return;}
-        let html="",cur="";list.slice(0,shown).forEach(t=>{const m=t.date.slice(0,7);if(m!==cur){cur=m;html+=`<div class="hmonth">${monthName(m)}</div>`;}html+=txRow(t).replace('class="tx"','class="tx" style="margin:0 0 8px;width:100%"');});
+        const RB=runBal();let html="",cur="";list.slice(0,shown).forEach(t=>{const m=t.date.slice(0,7);if(m!==cur){cur=m;html+=`<div class="hmonth">${monthName(m)}</div>`;}html+=txRow(t,RB).replace('class="tx"','class="tx" style="margin:0 0 8px;width:100%"');});
         if(list.length>shown)html+=`<button class="btn ghost" id="hMore">Show more (${list.length-shown} left)</button>`;
         $("#hl").innerHTML=html;const mb=$("#hMore");if(mb)mb.onclick=()=>{shown+=40;draw();};};
       const reset=()=>{shown=40;draw();};
       draw();$("#hq").oninput=reset;$("#hp").onchange=reset;
       $("#hf").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;f=b.dataset.f;$$("#hf .chip").forEach(x=>x.classList.toggle("on",x===b));reset();};
       $("#hStmt").onclick=()=>{if(!list.length)return toast("Nothing to export");
-        const csv="Date,Description,Category,Currency,Amount,Status\n"+list.map(t=>[t.date,t.name,t.cat,t.cur,t.amt.toFixed(2),t.status].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")).join("\n")+"\n\"Sample data, demo app\"\n";
-        const per=$("#hp").value==="all"?"all":$("#hp").value;const name=`stromex-demo-statement-${per}.csv`;
+        const RB2=runBal();const csv="Date,Reference,Description,Category,Currency,Amount,Balance after,Status\n"+list.map(t=>[t.date,txRef(t),t.name,t.cat,t.cur,t.amt.toFixed(2),RB2[t.id]!==undefined?RB2[t.id].toFixed(2):"",t.status].map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")).join("\n")+"\n\"Test environment data\"\n";
+        const per=$("#hp").value==="all"?"all":$("#hp").value;const name=`stromex-statement-${per}.csv`;
         if(native){try{window.Native.shareText(name,csv);}catch(e){toast("Sharing not available");}return;}
         const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Statement downloaded");};}},
   tx:{title:"Transaction details",render:id=>{const t=state.txs.find(x=>x.id===id);if(!t)return '<div class="empty">Not found</div>';return `
     <div class="panel center" style="padding:22px"><span class="ico" style="width:52px;height:52px;border-radius:50%;background:#EEF0F4;display:grid;place-items:center;margin:0 auto;font-weight:700;color:#536089">${esc(t.ico)}</span>
       <b style="display:block;margin-top:10px">${esc(t.name)}</b><h1 style="font-size:28px;margin-top:4px;${t.status==="Reversed"?"text-decoration:line-through;color:#8B93AD":""}">${(t.amt>0?"+":"")+fmt(t.cur,t.amt,true)}</h1></div>
-    <div class="panel"><div class="row"><span>Status</span><b>${esc(t.status)}</b></div><div class="row"><span>Type</span><b>${esc(t.cat)}</b></div><div class="row"><span>Date</span><b>${esc(t.date)}</b></div><div class="row"><span>Currency</span><b>${t.cur}</b></div><div class="row"><span>Reference</span><b>DEMO-${String(t.id).slice(-6).padStart(6,"0")}</b></div></div>
+    <div class="panel"><div class="row"><span>Status</span><b>${esc(t.status)}</b></div><div class="row"><span>Type</span><b>${esc(t.cat)}</b></div><div class="row"><span>Date</span><b>${esc(t.date)}</b></div><div class="row"><span>Currency</span><b>${t.cur}</b></div><div class="row"><span>Reference</span><b>${txRef(t)}</b></div><div class="row"><span>Balance after</span><b>${(()=>{const v=runBal()[t.id];return v===undefined?"-":(state.hidden?SYM[t.cur]+mask:fmt(t.cur,v,true));})()}</b></div></div>
     <button class="btn ghost" id="txHelp">Report an issue</button>`;},bind:()=>{const b=$("#txHelp");b&&(b.onclick=()=>open("help"));}},
   more:{title:"More",render:()=>`
     <div class="panel" style="padding:4px 12px">
@@ -624,7 +629,7 @@ const SCREENS={
       <button class="opt" data-go="help"><i>?</i><div><b>Help & support</b><small>FAQs and contact</small></div>${chev}</button>
       <button class="opt" id="lockNow"><i>🔒</i><div><b>Lock app</b><small>Replay the unlock screen</small></div>${chev}</button>
     </div><div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:14px"><img src="logo.svg" width="32" height="32" alt=""><p style="font-size:11px;color:#9aa3bd">Stromex Wallet v0.1 · prototype with sample data</p></div>`,
-    bind:()=>{$("#kycMore").textContent={none:"Not started",pending:"Under review",fix:"Action needed",approved:"Verified"}[state.kyc.status];$("#lockNow").onclick=()=>location.reload();}},
+    bind:()=>{$("#kycMore").textContent={none:"Not started",pending:"Under review",fix:"Action needed",restricted:"Account limited",approved:"Verified"}[state.kyc.status];$("#lockNow").onclick=()=>location.reload();}},
   settings:{title:"Settings",render:()=>`
     <div class="panel" style="padding:4px 12px">${[["notif","Push notifications"],["biometric","Unlock animation on launch"],["dark","Dark mode (coming soon)"]].map(([k,l])=>`<div class="row"><b style="text-align:left;font-weight:500">${l}</b><button class="toggle ${state.settings[k]?"on":""}" data-k="${k}" aria-label="${l}"></button></div>`).join("")}</div>
     <div class="panel"><b style="font-size:14px">Test balances</b><p style="font-size:12px;color:#7a86a8;margin-top:4px">For reviewers. Values are stored on this device only. The demo labels stay visible.</p>
@@ -632,11 +637,11 @@ const SCREENS={
       <label class="lbl">NGN balance</label><input class="field" id="tbNGN" inputmode="decimal" value="${state.balances.NGN}"><div class="err" id="tbNGNErr"></div>
       <button class="btn" id="tbSave">Save balances</button><button class="btn ghost" id="tbReset">Reset to defaults</button></div>
     <div class="panel"><b style="font-size:14px">KYC review outcome (reviewer)</b><p style="font-size:12px;color:#7a86a8;margin:4px 0 10px">Simulates the compliance team's decision.</p>
-      <div class="chips" id="kycSim">${[["none","Not started"],["pending","Under review"],["fix","Action needed"],["approved","Approved"]].map(([k,l])=>`<button class="chip ${state.kyc.status===k?"on":""}" data-k="${k}">${l}</button>`).join("")}</div></div>
+      <div class="chips" id="kycSim">${[["none","Not started"],["pending","Under review"],["fix","Action needed"],["restricted","Restricted"],["approved","Approved"]].map(([k,l])=>`<button class="chip ${state.kyc.status===k?"on":""}" data-k="${k}">${l}</button>`).join("")}</div></div>
     <div class="panel" style="padding:4px 12px"><button class="opt" id="chgPin"><i>#</i><div><b>Change PIN</b><small>Demo only</small></div>${chev}</button><button class="opt" id="lang"><i>A</i><div><b>Language</b><small>English</small></div>${chev}</button></div>`,
     bind:()=>{$$("#subBody .toggle").forEach(t=>t.onclick=()=>{const k=t.dataset.k;if(k==="dark")return toast("Coming soon");state.settings[k]=!state.settings[k];t.classList.toggle("on");});
       $("#chgPin").onclick=()=>{sheet(`<h3>Change PIN</h3><label class="lbl">New PIN</label><input class="field" id="pin1" type="password" inputmode="numeric" maxlength="4"><label class="lbl">Confirm PIN</label><input class="field" id="pin2" type="password" inputmode="numeric" maxlength="4"><div class="err" id="pinErr"></div><button class="btn" id="pinSave">Save</button>`);$("#pinSave").onclick=()=>{const a=$("#pin1").value,b=$("#pin2").value;if(!/^\d{4}$/.test(a))return $("#pinErr").textContent="PIN must be 4 digits";if(a!==b)return $("#pinErr").textContent="PINs do not match";closeSheet();toast("PIN updated (demo)");};};
-      $("#lang").onclick=()=>toast("Only English in this demo");
+      $("#lang").onclick=()=>toast("More languages coming soon");
       const parse=(id)=>{const raw=$("#"+id).value.replace(/[,\s]/g,"");const v=Number(raw);const bad=raw===""||!isFinite(v)||v<0||v>1e12;$("#"+id+"Err").textContent=bad?"Enter a number from 0 to 1,000,000,000,000":"";$("#"+id).classList.toggle("bad",bad);return bad?null:Math.round(v*100)/100;};
       $("#tbSave").onclick=()=>{const u=parse("tbUSD"),n=parse("tbNGN");if(u===null||n===null)return;state.balances.USD=u;state.balances.NGN=n;saveBal();renderHome();toast("Test balances saved");};
       $("#kycSim").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;state.kyc.status=b.dataset.k;saveKyc();$$("#kycSim .chip").forEach(x=>x.classList.toggle("on",x===b));toast("KYC status: "+b.textContent);};
@@ -656,7 +661,7 @@ const SCREENS={
       const lbl=(t,id,v,attrs)=>`<label class="lbl">${t}</label><input class="field" id="${id}" value="${esc(v||"")}" ${attrs||""}><div class="err" id="${id}E"></div>`;
       const err=(id,m)=>{$("#"+id+"E").textContent=m||"";$("#"+id).classList.toggle("bad",!!m);return !m;};
       const views=[
-        ()=>`${k==="fix"?`<div class="banner-demo" style="background:#FDECEC;border-color:#F3B9BB;color:#8A1015">Your ID photo was unclear. Please re-upload it in step 2.</div>`:""}<b>Personal details</b><p style="font-size:12px;color:#7a86a8;margin-top:2px">As shown on your government ID.</p>
+        ()=>`${k==="restricted"?`<div class="banner-demo" style="background:#FDECEC;border-color:#F3B9BB;color:#8A1015">Your account is limited. Complete verification to restore sending and conversions. Balances and history stay available.</div>`:""}${k==="fix"?`<div class="banner-demo" style="background:#FDECEC;border-color:#F3B9BB;color:#8A1015">Your ID photo was unclear. Please re-upload it in step 2.</div>`:""}<b>Personal details</b><p style="font-size:12px;color:#7a86a8;margin-top:2px">As shown on your government ID.</p>
           ${lbl("First name","kF",d.first)}${lbl("Last name","kL",d.last)}${lbl("Date of birth","kD",d.dob,'type="date"')}
           ${lbl("Nationality","kN",d.nat)}${lbl("Residential address","kA",d.addr,'placeholder="Street, city, state"')}${lbl("BVN (11 digits)","kB",d.bvn,'inputmode="numeric" maxlength="11"')}`,
         ()=>`<b>ID document</b><label class="lbl">Document type</label><select class="field" id="kT">${["Passport","National ID (NIN)","Driver's licence","Voter's card"].map(o=>`<option ${o===d.idType?"selected":""}>${o}</option>`).join("")}</select>
@@ -686,7 +691,7 @@ const SCREENS={
         step++;draw();};
       draw();}},
   help:{title:"Help & support",render:()=>`
-    ${[["How do I add money?","Tap Add money on Home, pick a currency and a funding method. In this demo nothing is actually funded."],["How long do transfers take?","In a live product this depends on the corridor. Here transfers are simulated instantly."],["Are exchange rates live?","No. The demo uses fixed sample rates."],["Is my data stored?","Changes live only in memory and reset when the app restarts."]].map(([q,a])=>`<details class="panel"><summary style="font-weight:600;font-size:14px;cursor:pointer">${q}</summary><p style="font-size:13px;color:#6f7aa0;margin-top:8px;line-height:1.5">${a}</p></details>`).join("")}
+    ${[["How do I add money?","Tap Add money on Home, pick a currency and a funding method. In this test environment nothing is actually funded."],["How long do transfers take?","In a live product this depends on the corridor. Here transfers are simulated instantly."],["Are exchange rates live?","No. The demo uses fixed sample rates."],["Is my data stored?","Changes live only in memory and reset when the app restarts."]].map(([q,a])=>`<details class="panel"><summary style="font-weight:600;font-size:14px;cursor:pointer">${q}</summary><p style="font-size:13px;color:#6f7aa0;margin-top:8px;line-height:1.5">${a}</p></details>`).join("")}
     <div class="panel"><b>Contact support</b><textarea class="field" id="hMsg" style="height:90px;padding:10px;margin-top:10px" placeholder="Describe your issue"></textarea><div class="err" id="hErr"></div><button class="btn" id="hSend">Send message</button></div>`,
     bind:()=>{$("#hSend").onclick=()=>{if($("#hMsg").value.trim().length<5)return $("#hErr").textContent="Please write a few words";$("#hErr").textContent="";$("#hMsg").value="";toast("Message sent (demo)");};}}
 };
