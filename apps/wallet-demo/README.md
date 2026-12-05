@@ -1,4 +1,4 @@
-# Stromex Wallet Demo (Android prototype)
+# Stromex Wallet (Android prototype)
 
 Visual prototype: a simulated fingerprint-unlock animation, then a wallet dashboard with sample data.
 No backend, no real accounts, no money movement, no biometric hardware use.

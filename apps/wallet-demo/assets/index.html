@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Stromex Wallet Demo</title>
+<title>Stromex Wallet</title>
+<link rel="icon" href="logo.svg">
 <style>
 :root{
   --bg:#F4F5F8; --ink:#0B0D12; --navy:#2B3A67; --muted:#7A86A8; --line:#DFE2EA;
@@ -23,7 +24,8 @@ input,select{font:inherit}
 /* ---------- Lock screen ---------- */
 #lock{background:radial-gradient(120% 80% at 50% 40%,#161a3a 0%,#0B0D1A 60%);color:#fff;align-items:center;justify-content:center;z-index:50;display:flex;transition:opacity .35s ease,transform .35s ease}
 #lock.out{opacity:0;transform:scale(1.04);pointer-events:none}
-.lk-title{font-size:15px;letter-spacing:.3px;color:#C9CCE8;margin-bottom:34px;font-weight:500}
+.lk-logo{width:52px;height:52px;border-radius:14px;box-shadow:0 6px 24px rgba(90,70,240,.45);margin-bottom:12px}
+.lk-title{font-size:16px;letter-spacing:.3px;color:#E3E5F7;margin-bottom:38px;font-weight:600}
 .fp-wrap{position:relative;width:150px;height:150px;display:grid;place-items:center}
 .fp-ring{position:absolute;inset:0}
 .fp-ring circle{fill:none;stroke-width:3}
@@ -224,7 +226,7 @@ input,select{font:inherit}
 
 <!-- ============ LOCK ============ -->
 <section id="lock" class="screen on">
-  <div class="lk-title">Stromex Wallet · Demo</div>
+  <img src="logo.svg" class="lk-logo" alt="Stromex Wallet logo"><div class="lk-title">Stromex Wallet</div>
   <div class="fp-wrap" id="fpWrap">
     <div class="fp-glow"></div>
     <svg class="fp-ring" viewBox="0 0 150 150"><circle class="track" cx="75" cy="75" r="70"/><circle class="prog" cx="75" cy="75" r="70"/></svg>
@@ -621,7 +623,7 @@ const SCREENS={
       <button class="opt" data-go="kyc"><i>ID</i><div><b>Identity verification</b><small id="kycMore"></small></div>${chev}</button>
       <button class="opt" data-go="help"><i>?</i><div><b>Help & support</b><small>FAQs and contact</small></div>${chev}</button>
       <button class="opt" id="lockNow"><i>🔒</i><div><b>Lock app</b><small>Replay the unlock screen</small></div>${chev}</button>
-    </div><p style="text-align:center;font-size:11px;color:#9aa3bd;margin-top:10px">Stromex Wallet Demo v0.1 · prototype with sample data</p>`,
+    </div><div style="display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:14px"><img src="logo.svg" width="32" height="32" alt=""><p style="font-size:11px;color:#9aa3bd">Stromex Wallet v0.1 · prototype with sample data</p></div>`,
     bind:()=>{$("#kycMore").textContent={none:"Not started",pending:"Under review",fix:"Action needed",approved:"Verified"}[state.kyc.status];$("#lockNow").onclick=()=>location.reload();}},
   settings:{title:"Settings",render:()=>`
     <div class="panel" style="padding:4px 12px">${[["notif","Push notifications"],["biometric","Unlock animation on launch"],["dark","Dark mode (coming soon)"]].map(([k,l])=>`<div class="row"><b style="text-align:left;font-weight:500">${l}</b><button class="toggle ${state.settings[k]?"on":""}" data-k="${k}" aria-label="${l}"></button></div>`).join("")}</div>
